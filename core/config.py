@@ -8,7 +8,9 @@ DATA_DIR.mkdir(exist_ok=True)
 # Fixed rates, used only for sorting and the "about Rs" figure.
 CURRENCY_TO_INR = {"INR": 1.0, "USD": 88.0}
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+# Either key works. Groq is used if both are set.
+AI_API_KEY = (os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 
@@ -23,6 +25,9 @@ SITES_CONFIG = {
     "alibaba": _site("Alibaba", "https://www.alibaba.com", "/trade/search?SearchText={query}", "USD"),
     "ebay": _site("eBay", "https://www.ebay.com", "/sch/i.html?_nkw={query}", "USD"),
     "newegg": _site("Newegg", "https://www.newegg.com", "/p/pl?d={query}", "USD"),
+    "walmart": _site("Walmart", "https://www.walmart.com", "/search?q={query}", "USD"),
+    "meesho": _site("Meesho", "https://www.meesho.com", "/search?q={query}"),
+    "snapdeal": _site("Snapdeal", "https://www.snapdeal.com", "/search?keyword={query}"),
     "temu": _site("Temu", "https://www.temu.com", "/search_result.html?search_key={query}", "USD"),
 }
 

@@ -6,7 +6,7 @@ An AI agent that searches online shops and sends you the products and prices.
 
 1. Opens each shop in a real browser.
 2. Reads products with saved CSS selectors.
-3. If they fail (new or changed layout), Gemini finds new selectors. Names and prices are always read from the page, never written by the AI.
+3. If they fail (new or changed layout), the AI (Groq or Gemini) finds new selectors. Names and prices are always read from the page, never written by the AI.
 4. A review agent removes duplicates and unrelated items. It can only remove, never add or change.
 5. Sends the 5 cheapest per shop by Telegram or email, and saves all to `data/*.csv`.
 
@@ -15,7 +15,7 @@ An AI agent that searches online shops and sends you the products and prices.
 ```bash
 pip install -r requirements.txt
 python -m camoufox fetch
-python agent.py           # asks for your Gemini key, the product and the shops
+python agent.py           # asks what to search (and your Groq or Gemini key if not saved)
 ```
 
 For Telegram or email, copy `.env.example` to `.env` and fill it in. To skip the questions:
@@ -25,6 +25,18 @@ python agent.py "assam tea" --sites amazon flipkart
 ```
 
 If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
+
+## News
+
+Any search with the word **news** reads Google News instead of shops and needs no AI key: `news`, `sports news`, `international news`, `national news`, `cricket news`.
+
+## Dashboard
+
+```bash
+python -m dashboard.app
+```
+
+Opens `http://127.0.0.1:8765` with your searches, a filterable table and a link to each product. **View PDF** and **Download PDF** give the whole search as a PDF with clickable links. It runs only on your computer.
 
 ## Limits
 

@@ -2,8 +2,8 @@ import asyncio
 import json
 
 from agent import Agent, build_report
-from ai.reviewer import Reviewer, remove_duplicates
-from ai.selector_agent import SelectorAgent, apply_selectors
+from ai.reviewer import Reviewer, matches_query, remove_duplicates
+from ai.selector_agent import SelectorAgent, apply_selectors, shrink_html
 
 # A layout none of the built-in selectors know.
 CARD = '<div class="zz"><p class="t"><a href="/p/{n}">Assam Black Tea Pack {n}</a></p><b class="c">₹{n},299</b></div>'
@@ -62,7 +62,7 @@ def test_duplicates_removed_but_other_sizes_kept():
 
 
 def test_reviewer_can_only_remove():
-    products = [item("Assam Tea 250g", 100, "N/A"), item("Tea Strainer", 50, "N/A")]
+    products = [item("Assam Tea 250g", 100, "N/A"), item("Assam Tea Strainer", 50, "N/A")]
     kept, _ = Reviewer(ask=lambda prompt: "[2, 9]").review(products, "assam tea")
     assert kept == products[:1]
     kept, note = Reviewer(ask=lambda prompt: "no idea").review(products, "assam tea")
@@ -72,3 +72,26 @@ def test_reviewer_can_only_remove():
 def test_struck_through_price_is_skipped():
     html = '<div class="zz"><p class="t">Assam Black Tea</p><del><b class="c">₹999</b></del></div>'
     assert apply_selectors(html, "https://x.test", json.loads(ANSWER)) == []
+
+
+def test_small_page_slice_keeps_the_products():
+    # One price in a filter bar far above the product list.
+    page = "<div>Under ₹500</div>" + "<p>menu</p>" * 3000 + PAGE
+    small = shrink_html(page, 2_000)
+    assert len(small) <= 2_000 and small.count("Assam Black Tea") == 3
+
+
+def test_other_brands_are_dropped_and_ad_links_shortened():
+    ad = ("https://www.amazon.in/sspa/click?ie=UTF8&url=%2FFastrack-Silicone-Watch%2Fdp%2F"
+          "B0CQPBSX3P%2Fref%3Dsr_1%3Fkeywords%3DFastrack%2Bwatch")
+    other = ("https://www.amazon.in/sspa/click?url=%2FV2A-Digital-Watch%2Fdp%2FB07HF2Q7ND"
+             "%3Fkeywords%3DFastrack%2Bwatch")
+    products = [item("Analog Unisex Watch", 796, ad), item("Digital Sports Watch", 698, other)]
+    kept, _ = Reviewer(ask=lambda prompt: "[]").review(products, "Fastrack watch")
+    assert [p["link"] for p in kept] == ["https://www.amazon.in/Fastrack-Silicone-Watch/dp/B0CQPBSX3P"]
+    assert matches_query(item("Assam Tea 1kg", 1, "N/A"), "assam tea")
+
+
+def test_selectors_with_nulls_are_ignored(tmp_path):
+    agent = make_agent(tmp_path, PAGE, '{"card": null, "name": null, "price": null}', [])
+    assert asyncio.run(agent.run_site("flipkart", "assam tea"))[0] == []

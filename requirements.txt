@@ -2,4 +2,5 @@ beautifulsoup4==4.12.2
 camoufox[geoip]
 pydantic>=2.5.0
 python-dotenv
+reportlab>=4.0.0
 requests==2.31.0

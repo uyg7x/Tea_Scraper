@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tea Scraper Dashboard</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--text:#1f2421;--muted:#6b736e;--line:#e4e2da;--accent:#1f6f4a;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#131614;--card:#1c201e;--text:#e8ebe9;--muted:#98a19c;--line:#2c322f;--accent:#5cc492;--on:#0d1a13}}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.45 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+header{padding:18px 24px;font-size:20px;font-weight:700}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;padding:0 24px 32px}
+aside,main{min-width:0}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
+.file{display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;cursor:pointer}
+.file small{display:block;color:var(--muted)}
+.file[aria-current=true]{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.stat b{display:block;font-size:20px}
+.stat span{color:var(--muted);font-size:13px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input{flex:1;min-width:180px}
+.table{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:12px;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.price{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+td.shop{white-space:nowrap;color:var(--muted)}
+a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:var(--on);text-decoration:none;padding:6px 12px;border-radius:7px;font-weight:600}
+.pdf{align-self:center;padding:8px 14px;border:1px solid var(--accent);border-radius:8px;color:var(--accent);text-decoration:none;font-weight:600}
+.pdf.main{background:var(--accent);color:var(--on)}
+.pdf[hidden]{display:none}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+@media (max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>Tea Scraper</header>
+<div class="layout">
+  <aside><h2>Your searches</h2><div id="files"></div></aside>
+  <main>
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Filter by product name" aria-label="Filter by product name">
+      <select id="shop" aria-label="Shop"></select>
+      <select id="sort" aria-label="Sort">
+        <option value="low">Price: low to high</option>
+        <option value="high">Price: high to low</option>
+        <option value="name">Name: A to Z</option>
+      </select>
+      <a class="pdf" id="view" target="_blank" rel="noopener" hidden>View PDF</a>
+      <a class="pdf main" id="download" hidden>Download PDF</a>
+    </div>
+    <div class="table"><table>
+      <thead><tr><th id="sitehead">Shop</th><th id="namehead">Product</th><th id="valuehead">Price</th><th>Source</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table><div class="empty" id="empty" hidden></div></div>
+  </main>
+</div>
+<script>
+// Scraped text is only ever set with textContent, never as HTML.
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
+let rows = [], current = null;
+
+function draw() {
+  const q = $("q").value.toLowerCase(), shop = $("shop").value, sort = $("sort").value;
+  const list = rows.filter(r => (!shop || r.site === shop) && (r.name || "").toLowerCase().includes(q));
+  const news = rows.length > 0 && !rows[0].price_inr;
+  $("sitehead").textContent = news ? "Outlet" : "Shop";
+  $("namehead").textContent = news ? "Headline" : "Product";
+  $("valuehead").textContent = news ? "Published" : "Price";
+  if (!news || sort === "name") list.sort((a, b) => sort === "name" ? (a.name || "").localeCompare(b.name || "")
+    : (sort === "low" ? 1 : -1) * (a.price_inr - b.price_inr));
+  $("rows").replaceChildren(...list.map(r => {
+    const tr = el("tr"), link = el("td");
+    if (/^https?:\/\//i.test(r.link || "")) {
+      const a = el("a", "Open ↗", "open");
+      a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = r.link;
+      link.append(a);
+    } else link.textContent = "No link";
+    tr.append(el("td", r.site, "shop"), el("td", r.name), el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), link);
+    return tr;
+  }));
+  $("empty").hidden = list.length > 0;
+  $("empty").textContent = rows.length ? "Nothing matches your filter." : "No results yet. Run: python agent.py";
+  const low = list.length ? Math.min(...list.map(r => +r.price_inr)) : null;
+  $("stats").replaceChildren(...[
+    [list.length, news ? "headlines" : "products"], [new Set(list.map(r => r.site)).size, news ? "outlets" : "shops"],
+    ...(news ? [] : [[low === null ? "-" : "₹" + low.toLocaleString("en-IN"), "lowest (approx.)"]]),
+  ].map(([value, label]) => { const d = el("div", "", "stat"); d.append(el("b", value), el("span", label)); return d; }));
+}
+
+async function open_(file) {
+  current = file;
+  const pdf = "/pdf?file=" + encodeURIComponent(file);
+  $("view").href = pdf; $("download").href = pdf + "&download=1";
+  $("view").hidden = $("download").hidden = false;
+  document.querySelectorAll(".file").forEach(b => b.setAttribute("aria-current", b.dataset.file === file));
+  const data = await (await fetch("/api/rows?file=" + encodeURIComponent(file))).json();
+  if (current !== file) return;
+  rows = data;
+  const shops = [...new Set(rows.map(r => r.site))].sort();
+  $("shop").replaceChildren(new Option("All shops", ""), ...shops.map(s => new Option(s, s)));
+  draw();
+}
+
+async function start() {
+  const files = await (await fetch("/api/files")).json();
+  $("files").replaceChildren(...files.map(f => {
+    const b = el("button", f.search, "file");
+    b.dataset.file = f.file; b.append(el("small", f.when));
+    b.onclick = () => open_(f.file);
+    return b;
+  }));
+  if (files.length) open_(files[0].file);
+  else { $("shop").replaceChildren(new Option("All shops", "")); draw(); }
+}
+["q", "shop", "sort"].forEach(id => $(id).addEventListener("input", draw));
+start();
+</script>
+</body>
+</html>

@@ -1,9 +1,14 @@
 """Open a shop page in a real browser and return its HTML."""
 import logging
+import warnings
 
 from utils.profile_manager import has_profile, profile_path
 
 logger = logging.getLogger(__name__)
+
+# Library notices that only clutter the screen.
+warnings.filterwarnings("ignore", message="Camoufox is now")
+warnings.filterwarnings("ignore", message="Canvas and WebGL")
 
 
 async def fetch_page(url: str, site_key: str) -> str | None:
@@ -20,7 +25,11 @@ async def fetch_page(url: str, site_key: str) -> str | None:
         if response and response.status >= 400:
             logger.warning(f"[{site_key}] HTTP {response.status}")
             return None
-        for _ in range(4):  # scroll so lazy-loaded products appear
-            await page.mouse.wheel(0, 900)
-            await page.wait_for_timeout(800)
+        try:
+            for _ in range(4):  # scroll so lazy-loaded products appear
+                await page.mouse.wheel(0, 900)
+                await page.wait_for_timeout(800)
+        except Exception:  # the shop moved to another page while scrolling
+            await page.wait_for_load_state("domcontentloaded")
+            await page.wait_for_timeout(2000)
         return await page.content()
