@@ -5,6 +5,7 @@ import re
 from urllib.parse import parse_qs, urlparse
 
 from ai import llm
+from ai.skills import load_skill
 from utils.url_utils import clean_link, normalize_url
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,7 @@ class Reviewer:
             return unique, note + ", AI review skipped"
         items = "\n".join(f"{n}. {p['name']} | {p['price_text']}" for n, p in enumerate(unique, 1))
         try:
-            raw = self.ask(PROMPT.format(query=query, items=items))
+            raw = self.ask(load_skill("reviewer") + "\n\n" + PROMPT.format(query=query, items=items))
             drop = {n for n in json.loads(re.search(r"\[[\d,\s]*\]", raw).group())
                     if 1 <= n <= len(unique)}
         except Exception as e:

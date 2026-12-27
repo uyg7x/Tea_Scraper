@@ -26,6 +26,29 @@ python agent.py "assam tea" --sites amazon flipkart
 
 If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
 
+## The four agents
+
+| Agent | Job | Skill file |
+|---|---|---|
+| Scraper | Finds products on each shop's page | `skills/scraper.md` |
+| Reviewer | Removes duplicates and wrong items | `skills/reviewer.md` |
+| Dashboard | Marks new and changed prices, writes a short summary | `skills/dashboard.md` |
+| Reminder | Runs searches on a schedule | `skills/reminder.md` |
+
+Edit a skill file to change how that agent behaves.
+
+## Reminders
+
+Set them in the dashboard, or:
+
+```bash
+python reminder.py add "assam tea" "daily 09:00"
+python reminder.py list
+python reminder.py run
+```
+
+Reminders run only while the dashboard or `reminder.py run` is open and the computer is on. Use one of the two, not both.
+
 ## News
 
 Any search with the word **news** reads Google News instead of shops and needs no AI key: `news`, `sports news`, `international news`, `national news`, `cricket news`.

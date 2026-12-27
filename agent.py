@@ -18,6 +18,7 @@ from dotenv import load_dotenv, set_key
 load_dotenv()  # must run before core.config reads the environment
 
 from ai import llm
+from ai.dashboard_agent import summarise
 from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
 from core.news import fetch_news, is_news
@@ -133,10 +134,26 @@ def news_report(query, items):
     return "\n".join(lines)
 
 
-def deliver(query, report, rows):
+def previous_rows(query):
+    """Rows saved by the last run of the same search."""
+    safe = "".join(c if c.isalnum() else "_" for c in query)[:30]
+    stamp = "[0-9]" * 8 + "_" + "[0-9]" * 6
+    files = sorted(DATA_DIR.glob(f"agent_{safe}_{stamp}.csv"))
+    if not files:
+        return []
+    with open(files[-1], newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
+def deliver(query, report, rows, key=""):
     print("\n" + report)
     if rows:
-        print(f"\nSaved: {save_csv(query, rows)}")
+        previous = previous_rows(query)  # read before the new file is written
+        path = save_csv(query, rows)
+        summary = summarise(query, rows, previous, key)
+        path.with_suffix(".summary.txt").write_text(summary, encoding="utf-8")
+        report = f"{summary}\n\n{report}"
+        print(f"\n{summary}\n\nSaved: {path}")
     sent, failed = send_report(f"Tea Scraper: {query}", report)
     if sent:
         print(f"Sent by {', '.join(sent)}.")
@@ -201,7 +218,7 @@ def main():
             items = fetch_news(query)
         except (requests.RequestException, SyntaxError) as e:  # SyntaxError: bad XML
             sys.exit(f"Could not get the news: {type(e).__name__}")
-        deliver(query, news_report(query, items), items)
+        deliver(query, news_report(query, items), items, AI_API_KEY)
 
     key = get_api_key() if interactive else AI_API_KEY
     if not key:
@@ -210,7 +227,7 @@ def main():
     agent = Agent(fetch_page, SelectorAgent(api_key=key), Reviewer(api_key=key))
     results = asyncio.run(run(query, sites, agent))
     products = [p for found, _ in results.values() for p in found]
-    deliver(query, build_report(query, results), products)
+    deliver(query, build_report(query, results), products, key)
 
 
 if __name__ == "__main__":
