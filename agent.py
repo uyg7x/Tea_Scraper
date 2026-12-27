@@ -1,32 +1,38 @@
 """AI agent: open each shop, read products, repair selectors, send the results.
 
+    python agent.py                      # asks for everything
     python agent.py "assam tea" --sites amazon flipkart
 """
 import argparse
 import asyncio
 import csv
+import getpass
 import sys
 from datetime import datetime
 from urllib.parse import quote_plus
 
-from dotenv import load_dotenv
+import requests
+from dotenv import load_dotenv, set_key
 
 load_dotenv()  # must run before core.config reads the environment
 
+from ai import gemini
+from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
-from core.config import CURRENCY_TO_INR, DATA_DIR, GEMINI_API_KEY, SITES_CONFIG
+from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, GEMINI_API_KEY, SITES_CONFIG
 from core.validators import DataValidator
 from utils.browser import fetch_page
 from utils.notify import send_report
-from utils.url_utils import content_fingerprint, is_challenge_html
+from utils.url_utils import is_challenge_html
 
 TOP_PER_SITE = 5
 
 
 class Agent:
-    def __init__(self, fetch, selector_agent=None):
+    def __init__(self, fetch, selector_agent=None, reviewer=None):
         self.fetch = fetch  # async (url, site_key) -> html or None
         self.selectors = selector_agent or SelectorAgent()
+        self.reviewer = reviewer or Reviewer()
         self.validator = DataValidator()
 
     def _valid(self, products, query):
@@ -54,12 +60,12 @@ class Agent:
             if is_challenge_html(html):
                 return [], "site showed a bot check; skipped"
             return [], "page loaded but no products could be read"
-        unique = list({content_fingerprint(p): p for p in products}.values())
+        unique, review_note = self.reviewer.review(products, query)
         rate = CURRENCY_TO_INR.get(SITES_CONFIG[site_key].get("currency", "INR"), 1.0)
         for p in unique:
             p["site"] = SITES_CONFIG[site_key]["name"]
             p["price_inr"] = round(p["price_float"] * rate, 2)
-        return sorted(unique, key=lambda p: p["price_inr"]), how
+        return sorted(unique, key=lambda p: p["price_inr"]), f"{how}; {review_note}"
 
 
 def build_report(query, results):
@@ -105,23 +111,82 @@ async def run(query, site_keys, agent):
     return results
 
 
+def key_works(key):
+    """False only when Google rejects the key itself."""
+    try:
+        gemini.generate("Reply with OK", key)
+    except requests.HTTPError as e:
+        if e.response.status_code in (400, 401, 403):
+            return False
+        print(f"Gemini returned {e.response.status_code}; continuing.")
+    except requests.RequestException:
+        print("Could not reach Gemini to check the key; continuing.")
+    return True
+
+
+def get_api_key():
+    key = GEMINI_API_KEY.strip()
+    if key and key_works(key):
+        return key
+    if key:
+        print("The saved Gemini key was rejected.")
+    for _ in range(3):
+        key = getpass.getpass("Paste your Gemini API key (hidden): ").strip()
+        if key and key_works(key):
+            if input("Save it in .env for next time? [y/N]: ").strip().lower() == "y":
+                path = BASE_DIR / ".env"
+                path.touch(mode=0o600, exist_ok=True)
+                set_key(str(path), "GEMINI_API_KEY", key)
+            return key
+        print("That key did not work.")
+    sys.exit("No working API key. Stopping.")
+
+
+def ask_query():
+    while True:
+        query = input("What do you want to search for? ").strip()
+        if query:
+            return query
+
+
+def ask_sites():
+    keys = list(SITES_CONFIG)
+    for n, key in enumerate(keys, 1):
+        print(f"  {n}. {SITES_CONFIG[key]['name']}")
+    answer = input("Which shops? Numbers like 1,3 (Enter = all): ")
+    picked = [keys[int(t) - 1] for t in answer.replace(" ", "").split(",")
+              if t.isdigit() and 1 <= int(t) <= len(keys)]
+    if answer.strip() and not picked:
+        print("No matching number, so searching all shops.")
+    return list(dict.fromkeys(picked)) or keys
+
+
 def main():
     parser = argparse.ArgumentParser(description="Tea Scraper AI agent")
-    parser.add_argument("query", help="product to search for")
-    parser.add_argument("--sites", nargs="+", choices=list(SITES_CONFIG), default=list(SITES_CONFIG))
+    parser.add_argument("query", nargs="?", help="product to search for (asked if left out)")
+    parser.add_argument("--sites", nargs="+", choices=list(SITES_CONFIG))
     args = parser.parse_args()
-    if not GEMINI_API_KEY:
-        print("Warning: GEMINI_API_KEY is not set, so new or changed pages cannot be read.")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
-    results = asyncio.run(run(args.query, args.sites, Agent(fetch_page)))
-    report = build_report(args.query, results)
+    interactive = sys.stdin.isatty()
+    if interactive:
+        key = get_api_key()
+    else:  # scheduled run: nobody to ask
+        key = GEMINI_API_KEY
+        if not key or not args.query:
+            sys.exit("Give a search term and set GEMINI_API_KEY in .env.")
+    query = args.query or ask_query()
+    sites = args.sites or (ask_sites() if interactive else list(SITES_CONFIG))
+    agent = Agent(fetch_page, SelectorAgent(api_key=key), Reviewer(api_key=key))
+
+    results = asyncio.run(run(query, sites, agent))
+    report = build_report(query, results)
     print("\n" + report)
     products = [p for found, _ in results.values() for p in found]
     if products:
-        print(f"\nSaved: {save_csv(args.query, products)}")
-    sent, failed = send_report(f"Tea Scraper: {args.query}", report)
+        print(f"\nSaved: {save_csv(query, products)}")
+    sent, failed = send_report(f"Tea Scraper: {query}", report)
     if sent:
         print(f"Sent by {', '.join(sent)}.")
     if failed:

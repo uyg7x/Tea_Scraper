@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 STORE = DATA_DIR / "learned_selectors.json"
 HTML_LIMIT = 60_000
 MIN_CARDS = 3
+STRUCK = ["del", "s", "strike"]
 PRICE_RE = re.compile(r"(?:₹|Rs\.?|INR|\$|£|€)\s*\d[\d,]*(?:\.\d+)?")
 NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
@@ -61,7 +62,8 @@ def apply_selectors(html: str, base_url: str, sel: dict) -> list[dict]:
         for card in soup.select(sel["card"]):
             name_el = card.select_one(sel["name"])
             price_el = card.select_one(sel["price"])
-            if not name_el or not price_el:
+            # A struck-through price is the old MRP, not what the buyer pays.
+            if not name_el or not price_el or price_el.name in STRUCK or price_el.find_parent(STRUCK):
                 continue
             name = name_el.get_text(" ", strip=True)
             price_text = price_el.get_text(" ", strip=True)
@@ -109,7 +111,7 @@ class SelectorAgent:
             return []
         try:
             raw = self.ask(PROMPT.format(query=query, html=shrink_html(html)))
-            sel = json.loads(re.search(r"\{.*\}", raw, re.S).group())
+            sel = json.loads(re.search(r"\{.*\}", raw, re.DOTALL).group())
         except Exception as e:
             logger.warning(f"[{site_key}] repair failed: {e}")
             return []

@@ -7,14 +7,20 @@ An AI agent that searches online shops and sends you the products and prices.
 1. Opens each shop in a real browser.
 2. Reads products with saved CSS selectors.
 3. If they fail (new or changed layout), Gemini finds new selectors. Names and prices are always read from the page, never written by the AI.
-4. Sends the 5 cheapest per shop by Telegram or email, and saves all to `data/*.csv`.
+4. A review agent removes duplicates and unrelated items. It can only remove, never add or change.
+5. Sends the 5 cheapest per shop by Telegram or email, and saves all to `data/*.csv`.
 
 ## Setup (Python 3.12 or 3.13)
 
 ```bash
 pip install -r requirements.txt
 python -m camoufox fetch
-cp .env.example .env      # Gemini key (required) and Telegram or email
+python agent.py           # asks for your Gemini key, the product and the shops
+```
+
+For Telegram or email, copy `.env.example` to `.env` and fill it in. To skip the questions:
+
+```bash
 python agent.py "assam tea" --sites amazon flipkart
 ```
 
