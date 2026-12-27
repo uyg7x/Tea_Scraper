@@ -14,6 +14,27 @@ def plain(text: str) -> str:
     return text.encode("cp1252", "replace").decode("cp1252")
 
 
+# Pixel art: a tea cup with steam, then the word TEA.
+CUP = ["..#..#....", "...#..#...", "..#..#....", "..........",
+       "########..", "########.#", "########.#", "########..", ".######...", "##########"]
+WORD = ["##### ##### .###.", "..#.. #.... #...#", "..#.. ####. #####", "..#.. #.... #...#", "..#.. ##### #...#"]
+
+
+def watermark(canvas, doc):
+    """A faint pixel 'TEA' mark behind the text of every page."""
+    width, height = doc.pagesize
+    canvas.saveState()
+    canvas.setFillColor(colors.HexColor("#1f6f4a"))
+    canvas.setFillAlpha(0.14)
+    for art, size, top in ((CUP, 22, height / 2 + 190), (WORD, 20, height / 2 - 60)):
+        left = (width - len(art[0]) * size) / 2
+        for row, line in enumerate(art):
+            for col, pixel in enumerate(line):
+                if pixel == "#":
+                    canvas.rect(left + col * size, top - row * size, size - 1.5, size - 1.5, stroke=0, fill=1)
+    canvas.restoreState()
+
+
 def build_pdf(title: str, rows: list[dict]) -> bytes:
     styles = getSampleStyleSheet()
     small = styles["BodyText"]
@@ -40,5 +61,6 @@ def build_pdf(title: str, rows: list[dict]) -> bytes:
     doc = SimpleDocTemplate(out, pagesize=A4, title=plain(title),
                             leftMargin=30, rightMargin=30, topMargin=36, bottomMargin=36)
     doc.build([Paragraph(escape(plain(title)), styles["Title"]),
-               Paragraph(f"{len(rows)} {'headlines' if news else 'products'}", small), Spacer(1, 10), table])
+               Paragraph(f"{len(rows)} {'headlines' if news else 'products'}", small), Spacer(1, 10), table],
+              onFirstPage=watermark, onLaterPages=watermark)
     return out.getvalue()

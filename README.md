@@ -26,6 +26,10 @@ python agent.py "assam tea" --sites amazon flipkart
 
 If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
 
+## Use it without the terminal (Windows)
+
+After setup, double-click `start.bat`. Type what you want in the search box and press **Search**. The first time, paste your API key in the box that appears.
+
 ## The four agents
 
 | Agent | Job | Skill file |

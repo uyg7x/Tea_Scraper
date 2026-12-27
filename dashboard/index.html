@@ -41,6 +41,14 @@ summary{cursor:pointer;font-weight:600}
 .agent summary{font-size:13px;font-weight:400;color:var(--muted)}
 .agent pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,Consolas,monospace;margin-top:6px}
 .thumb{float:left;width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-right:12px}
+.finder{margin-bottom:14px}
+.finder form{display:flex;gap:8px;flex-wrap:wrap}
+.finder input{font-size:18px;padding:12px 14px}
+.finder button{padding:0 24px}
+button.go:disabled{opacity:.55;cursor:wait}
+#progress{white-space:pre-wrap;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--muted);margin-top:8px}
+#keyform{margin-top:8px}
+#keyform[hidden],#progress[hidden]{display:none}
 #remindmsg{font-size:13px;color:var(--muted)}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;padding:0 24px 32px}
 aside,main{min-width:0}
@@ -86,6 +94,18 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
     </section>
   </aside>
   <main>
+    <section class="panel finder">
+      <form id="search">
+        <input id="term" placeholder="What do you want to find? e.g. Fastrack watch, sports news" aria-label="What to search for" maxlength="100" required>
+        <button class="go" id="searchgo">Search</button>
+      </form>
+      <form id="keyform" hidden>
+        <input id="key" type="password" placeholder="Paste your Groq or Gemini API key once" aria-label="API key" autocomplete="off" required>
+        <button class="go">Save key</button>
+      </form>
+      <p class="note" id="searchmsg" role="status">Shops take a few minutes. News is quick.</p>
+      <div id="progress" hidden></div>
+    </section>
     <div class="summary" id="summary" hidden></div>
     <div class="stats" id="stats"></div>
     <section class="panel" id="chartbox" hidden>
@@ -230,7 +250,7 @@ function draw() {
     return tr;
   }));
   $("empty").hidden = list.length > 0;
-  $("empty").textContent = rows.length ? "Nothing matches your filter." : "No results yet. Run: python agent.py";
+  $("empty").textContent = rows.length ? "Nothing matches your filter." : "No results yet. Type something in the search box above.";
   const low = list.length ? Math.min(...list.map(r => +r.price_inr)) : null;
   $("stats").replaceChildren(...[
     [list.length, news ? "headlines" : "products"], [new Set(list.map(r => r.site)).size, news ? "outlets" : "shops"],
@@ -292,6 +312,34 @@ async function start() {
   if (files.length) open_(files[0].file);
   else { $("shop").replaceChildren(new Option("All shops", "")); draw(); }
 }
+let searching = false;
+async function progress() {
+  const s = await (await fetch("/api/search")).json();
+  $("keyform").hidden = s.has_key;
+  $("searchgo").disabled = s.running;
+  $("progress").hidden = !s.lines.length || (!s.running && s.found);
+  $("progress").textContent = s.lines.join("\n");
+  if (s.running) {
+    searching = true;
+    $("searchmsg").textContent = "Searching for " + s.query + "...";
+    setTimeout(progress, 1500);
+  } else if (searching) {
+    searching = false;
+    $("searchmsg").textContent = s.found ? "Done: " + s.query : "Nothing saved. See the reason below.";
+    if (s.found) start();
+  }
+}
+$("search").addEventListener("submit", async e => {
+  e.preventDefault();
+  try { await send("/api/search", { query: $("term").value }); searching = true; progress(); }
+  catch (err) { $("searchmsg").textContent = err.message; }
+});
+$("keyform").addEventListener("submit", async e => {
+  e.preventDefault();
+  try { await send("/api/key", { key: $("key").value }); $("keyform").reset(); $("searchmsg").textContent = "Key saved on this computer."; progress(); }
+  catch (err) { $("searchmsg").textContent = err.message; }
+});
+progress();
 $("chartall").onclick = () => { picked = null; drawChart(); };
 ["q", "shop", "sort"].forEach(id => $(id).addEventListener("input", draw));
 start();
