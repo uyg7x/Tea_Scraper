@@ -28,7 +28,8 @@ def test_repairs_once_then_reuses_selectors(tmp_path):
     second, how = asyncio.run(agent.run_site("flipkart", "assam tea"))
     assert [p["price_inr"] for p in first] == [1299, 2299, 3299]
     assert first[0]["link"] == "https://www.flipkart.com/p/1"
-    assert len(second) == 3 and how == "learned selectors"
+    assert len(second) == 3 and how == "saved selectors"
+    assert first[0]["price_text"] == "₹1,299"
     assert len(calls) == 1
 
 

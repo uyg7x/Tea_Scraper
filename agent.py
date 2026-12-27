@@ -14,14 +14,12 @@ from dotenv import load_dotenv
 load_dotenv()  # must run before core.config reads the environment
 
 from ai.selector_agent import SelectorAgent
-from core.config import CURRENCY_TO_INR, DATA_DIR, SITES_CONFIG
-from core.scraper_engine import ScraperEngine
+from core.config import CURRENCY_TO_INR, DATA_DIR, GEMINI_API_KEY, SITES_CONFIG
 from core.validators import DataValidator
+from utils.browser import fetch_page
 from utils.notify import send_report
 from utils.url_utils import content_fingerprint, is_challenge_html
 
-# These methods guess from raw text, so a layout change can make them return junk.
-GUESSING = {"regex", "self_healing"}
 TOP_PER_SITE = 5
 
 
@@ -29,28 +27,19 @@ class Agent:
     def __init__(self, fetch, selector_agent=None):
         self.fetch = fetch  # async (url, site_key) -> html or None
         self.selectors = selector_agent or SelectorAgent()
-        self.engine = ScraperEngine(ai_backends=set())
         self.validator = DataValidator()
 
     def _valid(self, products, query):
         return self.validator.filter_products([dict(p) for p in products], query)
 
     def read_page(self, site_key, html, query):
-        """Learned selectors, then built-in parsers, then ask the AI to repair."""
-        cfg = SITES_CONFIG[site_key]
-        found = self._valid(self.selectors.use_learned(site_key, html, cfg["url"]), query)
+        """Saved selectors first; ask the AI for new ones only if they fail."""
+        url = SITES_CONFIG[site_key]["url"]
+        found = self._valid(self.selectors.use_learned(site_key, html, url), query)
         if found:
-            return found, "learned selectors"
-        raw, info = self.engine.extract_data(
-            html, cfg["url"], cfg["selectors"], cfg["regex_fallback"], site_key=site_key)
-        found = self._valid(raw, query)
-        method = info.get("method", "")
-        if found and method not in GUESSING:
-            return found, method
-        repaired = self._valid(self.selectors.repair(site_key, html, cfg["url"], query), query)
-        if repaired:
-            return repaired, "repaired by AI"
-        return found, method + " (unverified)" if found else ""
+            return found, "saved selectors"
+        found = self._valid(self.selectors.repair(site_key, html, url, query), query)
+        return found, "new selectors from AI" if found else ""
 
     async def run_site(self, site_key, query):
         url = SITES_CONFIG[site_key]["base_search_url"].replace("{query}", quote_plus(query))
@@ -82,7 +71,10 @@ def build_report(query, results):
             continue
         lines.append(f"\n{name}: {len(products)} found ({status})")
         for p in products[:TOP_PER_SITE]:
-            lines.append(f"- Rs {p['price_inr']:,.0f}  {p['name'][:90]}")
+            price = p["price_text"]
+            if SITES_CONFIG[site_key]["currency"] != "INR":
+                price += f" (about Rs {p['price_inr']:,.0f})"
+            lines.append(f"- {price}  {p['name'][:90]}")
             if p.get("link", "N/A") != "N/A":
                 lines.append(f"  {p['link']}")
     return "\n".join(lines)
@@ -92,13 +84,14 @@ def save_csv(query, products):
     safe = "".join(c if c.isalnum() else "_" for c in query)[:30]
     path = DATA_DIR / f"agent_{safe}_{datetime.now():%Y%m%d_%H%M%S}.csv"
     with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["site", "name", "price_inr", "link"], extrasaction="ignore")
+        writer = csv.DictWriter(f, fieldnames=["site", "name", "price_text", "price_inr", "link"], extrasaction="ignore")
         writer.writeheader()
         for p in products:
             row = dict(p)
             # Stop spreadsheet apps running a scraped name as a formula.
-            if str(row.get("name", "")).startswith(("=", "+", "-", "@")):
-                row["name"] = "'" + row["name"]
+            for field in ("name", "price_text"):
+                if str(row.get(field, "")).startswith(("=", "+", "-", "@")):
+                    row[field] = "'" + row[field]
             writer.writerow(row)
     return path
 
@@ -117,19 +110,12 @@ def main():
     parser.add_argument("query", help="product to search for")
     parser.add_argument("--sites", nargs="+", choices=list(SITES_CONFIG), default=list(SITES_CONFIG))
     args = parser.parse_args()
+    if not GEMINI_API_KEY:
+        print("Warning: GEMINI_API_KEY is not set, so new or changed pages cannot be read.")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
-    from core.antiban_engine import AntiBanEngine
-    from core.config import PROXY_LIST
-
-    fetcher = AntiBanEngine(PROXY_LIST)
-
-    async def fetch(url, site_key):
-        html, _ = await fetcher.fetch(url, site_key=site_key, use_browser=True)
-        return html
-
-    results = asyncio.run(run(args.query, args.sites, Agent(fetch)))
+    results = asyncio.run(run(args.query, args.sites, Agent(fetch_page)))
     report = build_report(args.query, results)
     print("\n" + report)
     products = [p for found, _ in results.values() for p in found]

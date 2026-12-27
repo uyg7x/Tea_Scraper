@@ -76,6 +76,7 @@ def apply_selectors(html: str, base_url: str, sel: dict) -> list[dict]:
             products.append({
                 "name": name,
                 "price": number.group(),
+                "price_text": price_text,  # exactly as the page shows it
                 "link": link,
                 "image_url": "N/A",
                 "specs": "N/A",

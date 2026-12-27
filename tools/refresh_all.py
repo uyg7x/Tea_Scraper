@@ -65,10 +65,7 @@ async def warm_one(site_key: str) -> bool:
 
 async def main(targets: list[str] | None, fresh: bool = False):
     if targets is None:
-        targets = [
-            k for k, v in SITES_CONFIG.items()
-            if v.get("crawl_mode") == "browser"
-        ]
+        targets = list(SITES_CONFIG)
     else:
         targets = [t for t in targets if t in SITES_CONFIG]
 
