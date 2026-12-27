@@ -47,6 +47,10 @@ const home = `<section class="glass hero">
 <p>Tell us what you need. We collect it from public web pages and send it as a PDF with a <mark>source link for each result</mark>.</p>
 <div class="chips">${SAMPLES.map(s => `<span>${s.icon} ${s.tab}</span>`).join("")}</div>
 </section>
+<section class="glass film" id="video">
+<h2>Watch how it works</h2>
+<video controls playsinline preload="metadata" poster="video-poster.jpg" src="video.mp4"></video>
+</section>
 <section class="glass reveal" id="samples">
 <h2>What you get</h2>
 <p class="lead">Parts of real datasheets. Prices, jobs and news change, so <mark>each one shows its date</mark>.</p>
@@ -103,7 +107,7 @@ const privacy = `<section class="glass legal">
 <p>Email us to see, correct or delete your details. An organisation listed in a datasheet can also ask us to leave its details out.</p>
 </section>`;
 
-const homeNav = `<a href="#samples">Samples</a><a href="#contact">Contact</a>`;
+const homeNav = `<a href="#video">Video</a><a href="#samples">Samples</a><a href="#contact">Contact</a>`;
 const backNav = `<a href="index.html">Home</a><a href="index.html#contact">Contact</a>`;
 
 export const PAGES: Record<string, string> = {

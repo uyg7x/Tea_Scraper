@@ -39,6 +39,8 @@ mark{background:linear-gradient(transparent 58%,#bfe2ff 58%);color:var(--ink);fo
 .chips span{padding:7px 16px;border-radius:99px;background:rgba(255,255,255,.65);border:1px solid var(--edge);font-weight:600;font-size:14px}
 .btn{display:inline-block;margin-top:24px;padding:13px 28px;border-radius:99px;font-weight:700;text-decoration:none;color:#fff;background:linear-gradient(100deg,#1262b5,#2a93e0);box-shadow:0 10px 24px rgba(21,101,184,.35);transition:transform .2s,box-shadow .2s}
 .btn:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(21,101,184,.45)}
+.film h2{margin-bottom:16px}
+video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;background:#dbeeff}
 .lead{color:var(--soft);margin-bottom:20px}
 .sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
 .sheet{padding:20px;border-radius:20px;background:rgba(255,255,255,.68);border:1px solid var(--edge);box-shadow:0 6px 22px rgba(31,100,170,.1);min-width:0;transition:transform .25s,box-shadow .25s}
