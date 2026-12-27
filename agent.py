@@ -20,9 +20,11 @@ load_dotenv()  # must run before core.config reads the environment
 
 from ai import llm
 from ai.dashboard_agent import summarise
+from ai.directory import DirectoryAgent
 from ai.finder_agent import FinderAgent
 from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
+from ai.verifier_agent import verify
 from ai.worklog import news_work, shop_work
 from core.news import fetch_news, is_news
 from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, AI_API_KEY, SITES_CONFIG
@@ -32,6 +34,9 @@ from utils.notify import send_report
 from utils.url_utils import is_challenge_html
 
 TOP_PER_SITE = 5
+PREFIX = {"shop": "agent", "business": "biz", "jobs": "job"}
+FIELDS = ["site", "name", "price_text", "price_inr", "link", "image_url",
+          "company", "phone", "email", "address", "salary", "posted", "check", "note"]
 TOP_NEWS = 15
 AT_ONCE = 3  # shops loaded at the same time
 ENOUGH = 3  # fewer products than this and the finder searches the web
@@ -100,16 +105,16 @@ def build_report(query, results):
     return "\n".join(lines)
 
 
-def save_csv(query, products):
+def save_csv(query, products, kind="shop"):
     safe = "".join(c if c.isalnum() else "_" for c in query)[:30]
-    path = DATA_DIR / f"agent_{safe}_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    path = DATA_DIR / f"{PREFIX[kind]}_{safe}_{datetime.now():%Y%m%d_%H%M%S}.csv"
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=["site", "name", "price_text", "price_inr", "link", "image_url"], extrasaction="ignore")
+        writer = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
         writer.writeheader()
         for p in products:
             row = dict(p)
             # Stop spreadsheet apps running a scraped name as a formula.
-            for field in ("name", "price_text"):
+            for field in FIELDS:
                 if str(row.get(field, "")).startswith(("=", "+", "-", "@")):
                     row[field] = "'" + row[field]
             writer.writerow(row)
@@ -148,22 +153,22 @@ def news_report(query, items):
     return "\n".join(lines)
 
 
-def previous_rows(query):
+def previous_rows(query, kind="shop"):
     """Rows saved by the last run of the same search."""
     safe = "".join(c if c.isalnum() else "_" for c in query)[:30]
     stamp = "[0-9]" * 8 + "_" + "[0-9]" * 6
-    files = sorted(DATA_DIR.glob(f"agent_{safe}_{stamp}.csv"))
+    files = sorted(DATA_DIR.glob(f"{PREFIX[kind]}_{safe}_{stamp}.csv"))
     if not files:
         return []
     with open(files[-1], newline="", encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
 
-def deliver(query, report, rows, key="", work=None):
+def deliver(query, report, rows, key="", work=None, kind="shop"):
     print("\n" + report)
     if rows:
-        previous = previous_rows(query)  # read before the new file is written
-        path = save_csv(query, rows)
+        previous = previous_rows(query, kind)  # read before the new file is written
+        path = save_csv(query, rows, kind)
         work = dict(work or {})
         if rows[0].get("price_inr"):  # price summary is for products, not news
             summary = summarise(query, rows, previous, key)
@@ -171,8 +176,10 @@ def deliver(query, report, rows, key="", work=None):
             work["dashboard"] = summary.splitlines()
             report = f"{summary}\n\n{report}"
             print(f"\n{summary}")
-        else:
+        elif kind == "shop":
             work["dashboard"] = ["Listed the headlines (no price summary for news)"]
+        else:
+            work["dashboard"] = [f"Listed {len(rows)} results"]
         path.with_suffix(".work.json").write_text(json.dumps(work), encoding="utf-8")
         print(f"\nSaved: {path}")
     sent, failed = send_report(f"Tea Scraper: {query}", report)
@@ -183,6 +190,26 @@ def deliver(query, report, rows, key="", work=None):
     if not sent and not failed:
         print("Nothing sent: add Telegram or email settings to .env (see .env.example).")
     sys.exit(0 if rows and not failed else 1)
+
+
+def directory_report(query, rows, status):
+    lines = [f"Tea Scraper: {query} ({datetime.now():%d %b %Y %H:%M}), {status}"]
+    for row in rows:
+        lines.append(f"- {row['name'][:90]} [{row['check']}]")
+        details = (row.get(k) for k in ("company", "phone", "email", "address", "salary"))
+        lines.extend(f"  {d}" for d in details if d)
+        lines.append(f"  {row['link']}")
+    return "\n".join(lines)
+
+
+def run_directory(query, kind, key):
+    """Schools and businesses, or jobs: find pages, read them, then check them."""
+    print("Searching the web...")
+    rows, status = asyncio.run(DirectoryAgent(key).find(query, kind, fetch_page))
+    rows, checks = verify(rows, query, kind)
+    work = {"finder": [status], "scraper": [f"Read details from {len(rows)} pages"],
+            "reviewer": ["Removed repeats and closed posts"], "verifier": checks}
+    deliver(query, directory_report(query, rows, status), rows, key, work, kind)
 
 
 def key_works(key):
@@ -227,6 +254,7 @@ def ask_query():
 def main():
     parser = argparse.ArgumentParser(description="Tea Scraper AI agent")
     parser.add_argument("query", nargs="?", help="product to search for (asked if left out)")
+    parser.add_argument("--kind", choices=list(PREFIX), default="shop")
     parser.add_argument("--sites", nargs="+", choices=list(SITES_CONFIG))
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
@@ -234,7 +262,7 @@ def main():
 
     interactive = sys.stdin.isatty()
     query = args.query or (ask_query() if interactive else sys.exit("Give a search term."))
-    if is_news(query):
+    if args.kind == "shop" and is_news(query):
         try:
             items = fetch_news(query)
         except (requests.RequestException, SyntaxError) as e:  # SyntaxError: bad XML
@@ -244,6 +272,8 @@ def main():
     key = get_api_key() if interactive else AI_API_KEY
     if not key:
         sys.exit("Set GROQ_API_KEY or GEMINI_API_KEY in .env.")
+    if args.kind != "shop":
+        run_directory(query, args.kind, key)
     sites = args.sites or list(SITES_CONFIG)
     reviewer = Reviewer(api_key=key)
     agent = Agent(fetch_page, SelectorAgent(api_key=key), reviewer)
@@ -251,7 +281,9 @@ def main():
     results = find_missing(query, results, FinderAgent(key, reviewer), fetch_page)
     products = [p for found, _ in results.values() for p in found]
     names = {"web": "Web search", **{k: v["name"] for k, v in SITES_CONFIG.items()}}
-    deliver(query, build_report(query, results), products, key, shop_work(results, names))
+    products, checks = verify(products, query, "shop")
+    work = {**shop_work(results, names), "verifier": checks}
+    deliver(query, build_report(query, results), products, key, work)
 
 
 if __name__ == "__main__":

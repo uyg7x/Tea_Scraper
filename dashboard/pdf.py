@@ -1,4 +1,5 @@
 """Turn one result file into a PDF with a clickable link for every product."""
+from functools import partial
 from io import BytesIO
 from xml.sax.saxutils import escape, quoteattr
 
@@ -35,22 +36,32 @@ def watermark(canvas, doc):
     canvas.restoreState()
 
 
-def build_pdf(title: str, rows: list[dict]) -> bytes:
+def cell_text(row: dict, *keys: str) -> str:
+    return "<br/>".join(escape(plain(row.get(k))) for k in keys if row.get(k))
+
+
+def build_pdf(title: str, rows: list[dict], kind: str = "shop") -> bytes:
     styles = getSampleStyleSheet()
     small = styles["BodyText"]
-    news = bool(rows) and not rows[0].get("price_inr")
-    data = [["Outlet", "Headline", "Published", "Link"] if news else ["Shop", "Product", "Price", "Source"]]
+    news = kind == "news" or (kind == "shop" and bool(rows) and not rows[0].get("price_inr"))
+    data = [{"business": ["Name", "Contact", "Address", "Website"],
+             "jobs": ["Job", "Company and place", "Salary / posted", "Link"],
+             "news": ["Outlet", "Headline", "Published", "Link"]}.get(
+                 "news" if news else kind, ["Shop", "Product", "Price", "Source"])]
     for row in rows:
         link = row.get("link") or ""
         source = (f'<link href={quoteattr(link)} color="#1f6f4a"><u>Open</u></link>'
                   if link.startswith(("http://", "https://")) else "No link")
-        data.append([
-            Paragraph(escape(plain(row.get("site"))), small),
-            Paragraph(escape(plain(row.get("name"))), small),
-            Paragraph(escape(plain(row.get("price_text"))), small),
-            Paragraph(source, small),
-        ])
-    table = Table(data, colWidths=[80, 310, 80, 50], repeatRows=1)
+        join = partial(cell_text, row)
+        if kind == "business":
+            cells = [join("name", "check"), join("phone", "email"), join("address")]
+        elif kind == "jobs":
+            cells = [join("name", "check"), join("company", "address"), join("salary", "posted")]
+        else:
+            cells = [join("site"), join("name"), join("price_text")]
+        data.append([Paragraph(c, small) for c in [*cells, source]])
+    widths = {"business": [130, 170, 170, 50], "jobs": [170, 180, 120, 50]}.get(kind, [80, 310, 80, 50])
+    table = Table(data, colWidths=widths, repeatRows=1)
     table.setStyle([
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#d5d3cb")),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eceae3")),
@@ -61,6 +72,6 @@ def build_pdf(title: str, rows: list[dict]) -> bytes:
     doc = SimpleDocTemplate(out, pagesize=A4, title=plain(title),
                             leftMargin=30, rightMargin=30, topMargin=36, bottomMargin=36)
     doc.build([Paragraph(escape(plain(title)), styles["Title"]),
-               Paragraph(f"{len(rows)} {'headlines' if news else 'products'}", small), Spacer(1, 10), table],
+               Paragraph(f"{len(rows)} {'headlines' if news else 'results' if kind in ('business', 'jobs') else 'products'}", small), Spacer(1, 10), table],
               onFirstPage=watermark, onLaterPages=watermark)
     return out.getvalue()

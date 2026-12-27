@@ -49,6 +49,10 @@ button.go:disabled{opacity:.55;cursor:wait}
 #progress{max-height:280px;overflow:auto;white-space:pre-wrap;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--muted);margin-top:8px}
 #keyform{margin-top:8px}
 #keyform[hidden],#progress[hidden]{display:none}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 24px;margin-bottom:14px}
+.tabs button{font:inherit;font-weight:600;padding:8px 18px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+td{overflow-wrap:anywhere;vertical-align:top}
 #remindmsg{font-size:13px;color:var(--muted)}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;padding:0 24px 32px}
 aside,main{min-width:0}
@@ -80,6 +84,12 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
 </head>
 <body>
 <header>Tea Scraper<small>Your shop and news results, with what changed</small></header>
+<nav class="tabs" id="tabs" role="tablist">
+  <button role="tab" data-kind="shop">Shopping</button>
+  <button role="tab" data-kind="news">News</button>
+  <button role="tab" data-kind="business">Schools &amp; business</button>
+  <button role="tab" data-kind="jobs">Jobs</button>
+</nav>
 <div class="layout">
   <aside><h2>Your searches</h2><div id="files"></div>
     <section class="remind">
@@ -103,7 +113,8 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
         <input id="key" type="password" placeholder="Paste your Groq or Gemini API key once" aria-label="API key" autocomplete="off" required>
         <button class="go">Save key</button>
       </form>
-      <p class="note" id="searchmsg" role="status">Shops take a few minutes. News is quick.</p>
+      <p id="linkedin" style="margin:10px 0 6px" hidden><a class="pdf" style="display:inline-block" target="_blank" rel="noopener noreferrer">Also search this on LinkedIn ↗</a></p>
+      <p class="note" id="searchmsg" role="status">Searches take a few minutes. News is quick.</p>
       <div id="progress" hidden></div>
     </section>
     <div class="summary" id="summary" hidden></div>
@@ -113,7 +124,7 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
       <div id="chart"></div><div class="legend" id="legend"></div><p class="note" id="chartnote"></p>
     </section>
     <div class="tools">
-      <input id="q" type="search" placeholder="Filter by product name" aria-label="Filter by product name">
+      <input id="q" type="search" placeholder="Filter the results" aria-label="Filter the results">
       <select id="shop" aria-label="Shop"></select>
       <select id="sort" aria-label="Sort">
         <option value="low">Price: low to high</option>
@@ -124,7 +135,7 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
       <a class="pdf main" id="download" hidden>Download PDF</a>
     </div>
     <div class="table"><table>
-      <thead><tr><th id="sitehead">Shop</th><th id="namehead">Product</th><th id="valuehead">Price</th><th id="trendhead">Trend</th><th>Source</th></tr></thead>
+      <thead><tr id="heads"></tr></thead>
       <tbody id="rows"></tbody>
     </table><div class="empty" id="empty" hidden></div></div>
     <details class="panel" style="margin-top:12px"><summary>What the agents did</summary><div class="agents" id="agents"></div></details>
@@ -211,51 +222,106 @@ function showAgents(list) {
   }));
 }
 
+const TABS = {
+  shop: { heads: ["Shop", "Product", "Price", "Trend", "Check", "Source"], hint: "Product name, e.g. Fastrack watch" },
+  news: { heads: ["Outlet", "Headline", "Published", "Source"], hint: "News topic, e.g. West Bengal" },
+  business: { heads: ["Website", "Name", "Phone and email", "Address", "Check", "Source"], hint: "e.g. CBSE schools in Asansol" },
+  jobs: { heads: ["Website", "Job", "Company and place", "Salary / posted", "Check", "Source"], hint: "e.g. teacher jobs in Kolkata" },
+};
+let kind = "shop", files = [];
+
+function linkCell(r) {
+  const cell = el("td");
+  if (/^https?:\/\//i.test(r.link || "")) {
+    const a = el("a", "Open ↗", "open");
+    a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = r.link;
+    cell.append(a);
+  } else cell.textContent = "No link";
+  return cell;
+}
+
+function lines(...values) {
+  const cell = el("td");
+  values.filter(Boolean).forEach(v => cell.append(el("div", v)));
+  return cell;
+}
+
+function checkCell(r) {
+  const cell = lines();
+  if (r.check) cell.append(el("span", r.check, "tag " + (r.check === "Checked" ? "down" : "up")));
+  if (r.note) cell.append(el("div", r.note, "note"));
+  return cell;
+}
+
+function nameCell(r) {
+  const cell = el("td", "");
+  if (kind === "shop" && /^https:\/\//i.test(r.image_url || "")) {
+    const img = el("img", "", "thumb");
+    img.src = r.image_url; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    img.onerror = () => img.remove();
+    cell.append(img);
+  }
+  cell.append(r.name ?? "");
+  const c = changes[r.link && r.link !== "N/A" ? r.link : r.site + "|" + r.name];
+  if (c) cell.append(el("span", c.kind === "new" ? "New" : (c.kind === "down" ? "▼ ₹" : "▲ ₹") + c.by.toLocaleString("en-IN"), "tag " + c.kind));
+  return cell;
+}
+
+function trendCell(r) {
+  const cell = el("td");
+  if (!r.history) return cell;
+  const b = el("button", "", "spark");
+  b.append(spark(r.history.points), el("small", r.history.verdict));
+  b.onclick = () => { picked = r; drawChart(); $("chartbox").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+  cell.append(b);
+  return cell;
+}
+
 function draw() {
   const q = $("q").value.toLowerCase(), shop = $("shop").value, sort = $("sort").value;
-  const list = rows.filter(r => (!shop || r.site === shop) && (r.name || "").toLowerCase().includes(q));
-  const news = rows.length > 0 && !rows[0].price_inr;
-  $("sitehead").textContent = news ? "Outlet" : "Shop";
-  $("namehead").textContent = news ? "Headline" : "Product";
-  $("valuehead").textContent = news ? "Published" : "Price";
-  $("trendhead").hidden = news;
-  if (!news || sort === "name") list.sort((a, b) => sort === "name" ? (a.name || "").localeCompare(b.name || "")
+  const list = rows.filter(r => (!shop || r.site === shop) && Object.values(r).join(" ").toLowerCase().includes(q));
+  if (kind === "shop") list.sort((a, b) => sort === "name" ? (a.name || "").localeCompare(b.name || "")
     : (sort === "low" ? 1 : -1) * (a.price_inr - b.price_inr));
+  $("heads").replaceChildren(...TABS[kind].heads.map(h => el("th", h)));
   $("rows").replaceChildren(...list.map(r => {
-    const tr = el("tr"), link = el("td");
-    if (/^https?:\/\//i.test(r.link || "")) {
-      const a = el("a", "Open ↗", "open");
-      a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = r.link;
-      link.append(a);
-    } else link.textContent = "No link";
-    const trend = el("td");
-    if (r.history) {
-      const b = el("button", "", "spark");
-      b.append(spark(r.history.points), el("small", r.history.verdict));
-      b.onclick = () => { picked = r; drawChart(); $("chartbox").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
-      trend.append(b);
-    }
-    trend.hidden = news;
-    const name = el("td", "");
-    if (!news && /^https:\/\//i.test(r.image_url || "")) {
-      const img = el("img", "", "thumb");
-      img.src = r.image_url; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
-      img.onerror = () => img.remove();
-      name.append(img);
-    }
-    name.append(r.name ?? "");
-    const c = changes[r.link && r.link !== "N/A" ? r.link : r.site + "|" + r.name];
-    if (c) name.append(el("span", c.kind === "new" ? "New" : (c.kind === "down" ? "▼ ₹" : "▲ ₹") + c.by.toLocaleString("en-IN"), "tag " + c.kind));
-    tr.append(el("td", r.site, "shop"), name, el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), trend, link);
+    const tr = el("tr"), site = el("td", r.site, "shop");
+    const middle = {
+      shop: () => [nameCell(r), el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), trendCell(r), checkCell(r)],
+      news: () => [nameCell(r), el("td", r.price_text, "price")],
+      business: () => [nameCell(r), lines(r.phone, r.email), lines(r.address), checkCell(r)],
+      jobs: () => [nameCell(r), lines(r.company, r.address), lines(r.salary, r.posted), checkCell(r)],
+    }[kind]();
+    tr.append(site, ...middle, linkCell(r));
     return tr;
   }));
+  $("sort").hidden = kind !== "shop";
   $("empty").hidden = list.length > 0;
   $("empty").textContent = rows.length ? "Nothing matches your filter." : "No results yet. Type something in the search box above.";
-  const low = list.length ? Math.min(...list.map(r => +r.price_inr)) : null;
-  $("stats").replaceChildren(...[
-    [list.length, news ? "headlines" : "products"], [new Set(list.map(r => r.site)).size, news ? "outlets" : "shops"],
-    ...(news ? [] : [[low === null ? "-" : "₹" + low.toLocaleString("en-IN"), "lowest (approx.)"]]),
-  ].map(([value, label]) => { const d = el("div", "", "stat"); d.append(el("b", value), el("span", label)); return d; }));
+  const word = { shop: ["products", "shops"], news: ["headlines", "outlets"], business: ["results", "websites"], jobs: ["jobs", "websites"] }[kind];
+  const stats = [[list.length, word[0]], [new Set(list.map(r => r.site)).size, word[1]]];
+  if (kind === "shop") stats.push([list.length ? "₹" + Math.min(...list.map(r => +r.price_inr)).toLocaleString("en-IN") : "-", "lowest (approx.)"]);
+  if (kind === "business" || kind === "jobs") stats.push([list.filter(r => r.check === "Checked").length, "passed checks"]);
+  $("stats").replaceChildren(...stats.map(([value, label]) => { const d = el("div", "", "stat"); d.append(el("b", value), el("span", label)); return d; }));
+}
+
+function showTab(next, file) {
+  kind = next;
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.kind === kind));
+  $("term").placeholder = TABS[kind].hint;
+  $("linkedin").hidden = kind !== "jobs";
+  const mine = files.filter(f => f.kind === kind);
+  $("files").replaceChildren(...mine.map(f => {
+    const b = el("button", f.search, "file");
+    b.dataset.file = f.file; b.append(el("small", f.when));
+    b.onclick = () => open_(f.file);
+    return b;
+  }));
+  if (mine.length) return open_(file || mine[0].file);
+  current = null; rows = []; changes = {}; shopHistory = {};
+  $("view").hidden = $("download").hidden = $("summary").hidden = true;
+  $("agents").replaceChildren();
+  $("shop").replaceChildren(new Option("All websites", ""));
+  drawChart(); draw();
 }
 
 async function open_(file) {
@@ -273,7 +339,7 @@ async function open_(file) {
   $("summary").textContent = info.summary;
   $("summary").hidden = !info.summary;
   const shops = [...new Set(rows.map(r => r.site))].sort();
-  $("shop").replaceChildren(new Option("All shops", ""), ...shops.map(s => new Option(s, s)));
+  $("shop").replaceChildren(new Option("All websites", ""), ...shops.map(s => new Option(s, s)));
   draw();
 }
 
@@ -301,17 +367,14 @@ $("remind").addEventListener("submit", async e => {
   } catch (err) { $("remindmsg").textContent = err.message; }
 });
 
-async function start() {
-  const files = await (await fetch("/api/files")).json();
-  $("files").replaceChildren(...files.map(f => {
-    const b = el("button", f.search, "file");
-    b.dataset.file = f.file; b.append(el("small", f.when));
-    b.onclick = () => open_(f.file);
-    return b;
-  }));
-  if (files.length) open_(files[0].file);
-  else { $("shop").replaceChildren(new Option("All shops", "")); draw(); }
+async function start(newest) {
+  files = await (await fetch("/api/files")).json();
+  showTab(newest && files.length ? files[0].kind : kind);
 }
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.kind));
+$("linkedin").firstElementChild.onclick = e => {
+  e.currentTarget.href = "https://www.linkedin.com/jobs/search/?keywords=" + encodeURIComponent($("term").value);
+};
 let searching = false;
 async function progress() {
   const s = await (await fetch("/api/search")).json();
@@ -326,12 +389,12 @@ async function progress() {
   } else if (searching) {
     searching = false;
     $("searchmsg").textContent = s.found ? "Done: " + s.query : "Nothing saved. See the reason below.";
-    if (s.found) start();
+    if (s.found) start(true);
   }
 }
 $("search").addEventListener("submit", async e => {
   e.preventDefault();
-  try { await send("/api/search", { query: $("term").value }); searching = true; progress(); }
+  try { await send("/api/search", { query: $("term").value, kind }); searching = true; progress(); }
   catch (err) { $("searchmsg").textContent = err.message; }
 });
 $("keyform").addEventListener("submit", async e => {
