@@ -91,7 +91,7 @@ def build_report(query, results):
 def save_csv(query, products):
     safe = "".join(c if c.isalnum() else "_" for c in query)[:30]
     path = DATA_DIR / f"agent_{safe}_{datetime.now():%Y%m%d_%H%M%S}.csv"
-    with open(path, "w", newline="", encoding="utf-8") as f:
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=["site", "name", "price_text", "price_inr", "link"], extrasaction="ignore")
         writer.writeheader()
         for p in products:
