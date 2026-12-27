@@ -1,11 +1,19 @@
 """Local dashboard for the result files.  Run:  python -m dashboard.app"""
 import csv
 import json
+import threading
 import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from ai import reminder_agent
+from ai.dashboard_agent import compare
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -34,6 +42,21 @@ def read_rows(name: str) -> list[dict] | None:
         return list(csv.DictReader(f))
 
 
+def insights(name: str) -> dict | None:
+    """Saved summary of one file, plus what changed since the run before it."""
+    files = list_files()
+    index = next((i for i, f in enumerate(files) if f["file"] == name), None)
+    if index is None:
+        return None
+    older = next((f for f in files[index + 1:] if f["search"] == files[index]["search"]), None)
+    changes = compare(read_rows(name), read_rows(older["file"]) if older else [])
+    summary = (DATA_DIR / name).with_suffix(".summary.txt")
+    return {
+        "summary": summary.read_text(encoding="utf-8") if summary.exists() else "",
+        "changes": changes,
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, status: int, body: bytes, kind: str, disposition: str = ""):
         self.send_response(status)
@@ -58,9 +81,38 @@ class Handler(BaseHTTPRequestHandler):
             rows = read_rows(parse_qs(url.query).get("file", [""])[0])
             if rows is not None:
                 return self.reply(200, json.dumps(rows).encode(), "application/json")
+        if url.path == "/api/insights":
+            data = insights(parse_qs(url.query).get("file", [""])[0])
+            if data is not None:
+                return self.reply(200, json.dumps(data).encode(), "application/json")
+        if url.path == "/api/reminders":
+            return self.reply(200, json.dumps(reminder_agent.load()).encode(), "application/json")
         if url.path == "/pdf":
             return self.send_pdf(parse_qs(url.query))
         return self.reply(404, b"Not found", "text/plain")
+
+    def do_POST(self):
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        # Another website cannot send JSON here without the browser blocking it.
+        if (host.split(":")[0] not in ("127.0.0.1", "localhost")
+                or origin not in (None, f"http://{host}")
+                or self.headers.get("Content-Type") != "application/json"):
+            return self.reply(403, b"Forbidden", "text/plain")
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 2000:
+                raise ValueError("Bad request.")
+            data = json.loads(self.rfile.read(length))
+            if self.path == "/api/reminders/add":
+                result = reminder_agent.add(str(data["query"]), str(data["when"]))
+            elif self.path == "/api/reminders/remove":
+                result = {"removed": reminder_agent.remove(str(data["id"]))}
+            else:
+                return self.reply(404, b"Not found", "text/plain")
+        except (ValueError, KeyError, TypeError) as e:
+            return self.reply(400, str(e).encode(), "text/plain")
+        return self.reply(200, json.dumps(result).encode(), "application/json")
 
     def send_pdf(self, query: dict):
         name = query.get("file", [""])[0]
@@ -87,6 +139,7 @@ def main():
     address = f"http://127.0.0.1:{PORT}"
     print(f"Dashboard running at {address}  (press Ctrl+C to stop)")
     webbrowser.open(address)
+    threading.Thread(target=reminder_agent.watch, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -12,6 +12,7 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup, Comment
 
 from ai import llm
+from ai.skills import load_skill
 from core.config import AI_API_KEY, DATA_DIR
 
 logger = logging.getLogger(__name__)
@@ -114,7 +115,7 @@ class SelectorAgent:
         if not self.api_key:
             return []
         try:
-            raw = self.ask(PROMPT.format(query=query, html=shrink_html(html, llm.html_limit(self.api_key))))
+            raw = self.ask(load_skill("scraper") + "\n\n" + PROMPT.format(query=query, html=shrink_html(html, llm.html_limit(self.api_key))))
             sel = json.loads(re.search(r"\{.*\}", raw, re.DOTALL).group())
             if not all(isinstance(sel.get(k), str) and sel[k].strip() for k in ("card", "name", "price")):
                 logger.warning(f"[{site_key}] the AI found no product list on this page")

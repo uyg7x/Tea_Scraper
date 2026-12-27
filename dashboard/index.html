@@ -9,7 +9,21 @@
 @media (prefers-color-scheme:dark){:root{--bg:#131614;--card:#1c201e;--text:#e8ebe9;--muted:#98a19c;--line:#2c322f;--accent:#5cc492;--on:#0d1a13}}
 *{box-sizing:border-box;margin:0}
 body{font:15px/1.45 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
-header{padding:18px 24px;font-size:20px;font-weight:700}
+header{padding:18px 24px;margin-bottom:18px;font-size:22px;font-weight:700;background:linear-gradient(120deg,#1f6f4a,#12452f);color:#fff}
+header small{display:block;font-size:13px;font-weight:400;opacity:.85}
+.summary{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px;margin-bottom:12px;white-space:pre-line}
+.summary[hidden]{display:none}
+.tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor}
+.tag.down{color:var(--accent)}.tag.up{color:#c4532f}.tag.new{color:#3a78c2}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.remind{margin-top:22px}
+.remind form{display:grid;gap:6px;margin-bottom:8px}
+.remind input{min-width:0;width:100%}
+button.go,button.del{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--on);padding:8px;cursor:pointer}
+button.del{background:none;color:var(--accent);padding:2px 8px;font-size:13px}
+.item{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.item small{display:block;color:var(--muted)}
+#remindmsg{font-size:13px;color:var(--muted)}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;padding:0 24px 32px}
 aside,main{min-width:0}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
@@ -39,10 +53,22 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
 </style>
 </head>
 <body>
-<header>Tea Scraper</header>
+<header>Tea Scraper<small>Your shop and news results, with what changed</small></header>
 <div class="layout">
-  <aside><h2>Your searches</h2><div id="files"></div></aside>
+  <aside><h2>Your searches</h2><div id="files"></div>
+    <section class="remind">
+      <h2>Reminders</h2>
+      <form id="remind">
+        <input id="rquery" placeholder="Search for..." aria-label="What to search for" required>
+        <input id="rwhen" placeholder="daily 09:00" aria-label="When" required>
+        <button class="go">Set reminder</button>
+      </form>
+      <p id="remindmsg">Runs while this dashboard is open.</p>
+      <div id="reminders"></div>
+    </section>
+  </aside>
   <main>
+    <div class="summary" id="summary" hidden></div>
     <div class="stats" id="stats"></div>
     <div class="tools">
       <input id="q" type="search" placeholder="Filter by product name" aria-label="Filter by product name">
@@ -65,7 +91,7 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
 // Scraped text is only ever set with textContent, never as HTML.
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
-let rows = [], current = null;
+let rows = [], current = null, changes = {};
 
 function draw() {
   const q = $("q").value.toLowerCase(), shop = $("shop").value, sort = $("sort").value;
@@ -83,7 +109,10 @@ function draw() {
       a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = r.link;
       link.append(a);
     } else link.textContent = "No link";
-    tr.append(el("td", r.site, "shop"), el("td", r.name), el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), link);
+    const name = el("td", r.name);
+    const c = changes[r.link && r.link !== "N/A" ? r.link : r.site + "|" + r.name];
+    if (c) name.append(el("span", c.kind === "new" ? "New" : (c.kind === "down" ? "▼ ₹" : "▲ ₹") + c.by.toLocaleString("en-IN"), "tag " + c.kind));
+    tr.append(el("td", r.site, "shop"), name, el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), link);
     return tr;
   }));
   $("empty").hidden = list.length > 0;
@@ -101,13 +130,40 @@ async function open_(file) {
   $("view").href = pdf; $("download").href = pdf + "&download=1";
   $("view").hidden = $("download").hidden = false;
   document.querySelectorAll(".file").forEach(b => b.setAttribute("aria-current", b.dataset.file === file));
-  const data = await (await fetch("/api/rows?file=" + encodeURIComponent(file))).json();
+  const get = async path => (await fetch(path + encodeURIComponent(file))).json();
+  const [data, info] = await Promise.all([get("/api/rows?file="), get("/api/insights?file=")]);
   if (current !== file) return;
-  rows = data;
+  rows = data; changes = info.changes;
+  $("summary").textContent = info.summary;
+  $("summary").hidden = !info.summary;
   const shops = [...new Set(rows.map(r => r.site))].sort();
   $("shop").replaceChildren(new Option("All shops", ""), ...shops.map(s => new Option(s, s)));
   draw();
 }
+
+async function send(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function reminders() {
+  const list = await (await fetch("/api/reminders")).json();
+  $("reminders").replaceChildren(...list.map(r => {
+    const d = el("div", "", "item"), del = el("button", "Delete", "del");
+    del.onclick = async () => { await send("/api/reminders/remove", { id: r.id }); reminders(); };
+    d.append(el("b", r.query), el("small", r.when + " · next " + r.next_run.replace("T", " ")), del);
+    return d;
+  }));
+}
+
+$("remind").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await send("/api/reminders/add", { query: $("rquery").value, when: $("rwhen").value });
+    $("remind").reset(); $("remindmsg").textContent = "Saved. Runs while this dashboard is open."; reminders();
+  } catch (err) { $("remindmsg").textContent = err.message; }
+});
 
 async function start() {
   const files = await (await fetch("/api/files")).json();
@@ -122,6 +178,15 @@ async function start() {
 }
 ["q", "shop", "sort"].forEach(id => $(id).addEventListener("input", draw));
 start();
+reminders();
+// Pick up new results, for example from a reminder, without reloading the page.
+let seen = "";
+setInterval(async () => {
+  const latest = JSON.stringify(await (await fetch("/api/files")).json());
+  if (seen && seen !== latest) start();
+  seen = latest;
+  reminders();
+}, 30000);
 </script>
 </body>
 </html>
