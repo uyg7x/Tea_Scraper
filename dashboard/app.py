@@ -7,6 +7,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from urllib.request import urlopen
 
 from dotenv import load_dotenv
 
@@ -14,6 +15,8 @@ load_dotenv()
 
 from ai import reminder_agent
 from ai.dashboard_agent import compare
+from ai.skills import load_skill
+from dashboard import history
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -57,6 +60,39 @@ def insights(name: str) -> dict | None:
     }
 
 
+def price_history(name: str) -> dict | None:
+    """History from this run and earlier runs of the same search."""
+    files = list_files()
+    chosen = next((f for f in files if f["file"] == name), None)
+    if chosen is None:
+        return None
+    names = sorted((f["file"] for f in files if f["search"] == chosen["search"]), key=history.run_time)
+    names = names[: names.index(name) + 1][-60:]
+    return history.build([(n, read_rows(n)) for n in names])
+
+
+def agent_work(name: str) -> list[dict] | None:
+    if name not in {f["file"] for f in list_files()}:
+        return None
+    try:
+        work = json.loads((DATA_DIR / name).with_suffix(".work.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        work = {}
+    work["reminder"] = [f"{r['query']}: {r['when']}, next {r['next_run'].replace('T', ' ')}"
+                        for r in reminder_agent.load()] or ["No reminders set"]
+    titles = {"scraper": "Scraper", "reviewer": "Reviewer", "dashboard": "Dashboard", "reminder": "Reminder"}
+    return [{"agent": title, "did": work.get(k) or ["No record for this run"], "skill": load_skill(k)}
+            for k, title in titles.items()]
+
+
+def already_running(address: str) -> bool:
+    try:
+        with urlopen(f"{address}/api/files", timeout=2) as resp:
+            return resp.status == 200
+    except OSError:
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, status: int, body: bytes, kind: str, disposition: str = ""):
         self.send_response(status)
@@ -83,6 +119,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, json.dumps(rows).encode(), "application/json")
         if url.path == "/api/insights":
             data = insights(parse_qs(url.query).get("file", [""])[0])
+            if data is not None:
+                return self.reply(200, json.dumps(data).encode(), "application/json")
+        if url.path in ("/api/history", "/api/agents"):
+            build = price_history if url.path == "/api/history" else agent_work
+            data = build(parse_qs(url.query).get("file", [""])[0])
             if data is not None:
                 return self.reply(200, json.dumps(data).encode(), "application/json")
         if url.path == "/api/reminders":
@@ -135,8 +176,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     address = f"http://127.0.0.1:{PORT}"
+    # Windows lets two servers share a port, which would run every reminder twice.
+    if already_running(address):
+        print(f"The dashboard is already running at {address}")
+        webbrowser.open(address)
+        return
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Dashboard running at {address}  (press Ctrl+C to stop)")
     webbrowser.open(address)
     threading.Thread(target=reminder_agent.watch, daemon=True).start()
