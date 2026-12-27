@@ -46,7 +46,6 @@ const home = `<section class="glass hero">
 <h1><span class="grad">Drink your tea.<br>We will find it out.</span></h1>
 <p>Tell us what you need. We collect it from public web pages and send it as a PDF with a <mark>source link for each result</mark>.</p>
 <div class="chips">${SAMPLES.map(s => `<span>${s.icon} ${s.tab}</span>`).join("")}</div>
-<a class="btn" href="#samples">See samples</a>
 </section>
 <section class="glass reveal" id="samples">
 <h2>What you get</h2>

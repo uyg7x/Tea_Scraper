@@ -32,7 +32,7 @@ h1{font-size:clamp(34px,6.4vw,62px);font-weight:800;margin-bottom:16px}
 h2{font-size:clamp(25px,3.5vw,34px);width:fit-content;max-width:100%;margin-bottom:8px}
 h3{font-size:17px}
 section{margin-bottom:22px;padding:30px clamp(18px,4vw,40px)}
-.hero{text-align:center;padding-top:56px;padding-bottom:52px}
+.hero{text-align:center;padding-top:56px;padding-bottom:48px}
 .hero p{max-width:640px;margin:0 auto;font-size:18px;color:var(--soft)}
 mark{background:linear-gradient(transparent 58%,#bfe2ff 58%);color:var(--ink);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px}
