@@ -1,9 +1,11 @@
 import asyncio
 import json
 
+from bs4 import BeautifulSoup
+
 from agent import Agent, build_report
 from ai.reviewer import Reviewer, matches_query, remove_duplicates
-from ai.selector_agent import SelectorAgent, apply_selectors, shrink_html
+from ai.selector_agent import SelectorAgent, apply_selectors, product_image, shrink_html
 
 # A layout none of the built-in selectors know.
 CARD = '<div class="zz"><p class="t"><a href="/p/{n}">Assam Black Tea Pack {n}</a></p><b class="c">₹{n},299</b></div>'
@@ -95,3 +97,11 @@ def test_other_brands_are_dropped_and_ad_links_shortened():
 def test_selectors_with_nulls_are_ignored(tmp_path):
     agent = make_agent(tmp_path, PAGE, '{"card": null, "name": null, "price": null}', [])
     assert asyncio.run(agent.run_site("flipkart", "assam tea"))[0] == []
+
+
+def test_thumbnail_is_the_product_picture():
+    card = BeautifulSoup(
+        '<div><img src="https://x.test/badge.png" alt="assured">'
+        '<img src="data:image/gif;base64,AA" data-src="/w.jpg" alt="Fastrack watch"></div>', "html.parser")
+    assert product_image(card, "Fastrack Analog Watch", "https://x.test") == "https://x.test/w.jpg"
+    assert product_image(BeautifulSoup("<div></div>", "html.parser"), "Watch", "https://x.test") == "N/A"

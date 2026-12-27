@@ -60,6 +60,24 @@ def shrink_html(html: str, limit: int = 60_000) -> str:
     return text[start:start + limit]
 
 
+def product_image(card, name: str, base_url: str) -> str:
+    """The card's product picture: prefer one whose alt text matches the name."""
+    words = set(re.findall(r"\w{3,}", name.lower()))
+    found = []
+    for img in card.find_all("img"):
+        # Lazy-loading shops keep the real address in data-src or srcset.
+        srcset = (img.get("srcset") or img.get("data-srcset") or "").split()
+        for src in (img.get("data-src"), img.get("src"), srcset[0] if srcset else None):
+            url = urljoin(base_url, src.strip()) if src else ""
+            if url.startswith("https://") and not urlparse(url).path.lower().endswith((".svg", ".gif")):
+                alt = set(re.findall(r"\w{3,}", (img.get("alt") or "").lower()))
+                if words & alt:
+                    return url
+                found.append(url)
+                break
+    return found[0] if found else "N/A"
+
+
 def apply_selectors(html: str, base_url: str, sel: dict) -> list[dict]:
     try:
         soup = BeautifulSoup(html, "html.parser")
@@ -85,7 +103,7 @@ def apply_selectors(html: str, base_url: str, sel: dict) -> list[dict]:
                 "price": number.group(),
                 "price_text": price_text,  # exactly as the page shows it
                 "link": link,
-                "image_url": "N/A",
+                "image_url": product_image(card, name, base_url),
                 "specs": "N/A",
                 "method": "learned_selector",
             })
