@@ -16,20 +16,25 @@ load_dotenv()
 from ai import reminder_agent
 from ai.dashboard_agent import compare
 from ai.skills import load_skill
+from core.news import is_news
 from dashboard import history, search
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 PAGE = Path(__file__).with_name("index.html")
 PORT = 8765
+KINDS = {"agent": "shop", "biz": "business", "job": "jobs"}
 
 
 def list_files() -> list[dict]:
-    files = sorted(DATA_DIR.glob("agent_*.csv"), key=lambda p: p.stat().st_mtime, reverse=True)
+    found = [p for prefix in KINDS for p in DATA_DIR.glob(f"{prefix}_*.csv")]
+    files = sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
     out = []
     for p in files:
-        parts = p.stem.split("_")  # agent_<search words>_<date>_<time>
+        parts = p.stem.split("_")  # <kind>_<search words>_<date>_<time>
+        kind = KINDS[parts[0]]
         out.append({
+            "kind": "news" if kind == "shop" and is_news(" ".join(parts[1:-2])) else kind,
             "file": p.name,
             "search": " ".join(parts[1:-2]) or p.stem,
             "when": f"{datetime.fromtimestamp(p.stat().st_mtime).astimezone():%d %b %Y, %H:%M}",
@@ -42,7 +47,11 @@ def read_rows(name: str) -> list[dict] | None:
     if name not in {f["file"] for f in list_files()}:
         return None
     with open(DATA_DIR / name, newline="", encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.DictReader(f))
+    for row in rows:  # the CSV guards "+91..." from spreadsheets with a quote
+        if str(row.get("phone") or "").startswith("'+"):
+            row["phone"] = row["phone"][1:]
+    return rows
 
 
 def insights(name: str) -> dict | None:
@@ -51,7 +60,8 @@ def insights(name: str) -> dict | None:
     index = next((i for i, f in enumerate(files) if f["file"] == name), None)
     if index is None:
         return None
-    older = next((f for f in files[index + 1:] if f["search"] == files[index]["search"]), None)
+    this = (files[index]["kind"], files[index]["search"])
+    older = next((f for f in files[index + 1:] if (f["kind"], f["search"]) == this), None)
     rows = read_rows(name)
     changes = compare(rows, read_rows(older["file"]) if older else [])
     summary = (DATA_DIR / name).with_suffix(".summary.txt")
@@ -68,7 +78,8 @@ def price_history(name: str) -> dict | None:
     chosen = next((f for f in files if f["file"] == name), None)
     if chosen is None:
         return None
-    names = sorted((f["file"] for f in files if f["search"] == chosen["search"]), key=history.run_time)
+    names = sorted((f["file"] for f in files
+                    if (f["kind"], f["search"]) == (chosen["kind"], chosen["search"])), key=history.run_time)
     names = names[: names.index(name) + 1][-60:]
     return history.build([(n, read_rows(n)) for n in names])
 
@@ -82,7 +93,7 @@ def agent_work(name: str) -> list[dict] | None:
         work = {}
     work["reminder"] = [f"{r['query']}: {r['when']}, next {r['next_run'].replace('T', ' ')}"
                         for r in reminder_agent.load()] or ["No reminders set"]
-    titles = {"finder": "Finder", "scraper": "Scraper", "reviewer": "Reviewer", "dashboard": "Dashboard", "reminder": "Reminder"}
+    titles = {"finder": "Finder", "scraper": "Scraper", "reviewer": "Reviewer", "verifier": "Verifier", "dashboard": "Dashboard", "reminder": "Reminder"}
     return [{"agent": title, "did": work.get(k) or ["No record for this run"], "skill": load_skill(k)}
             for k, title in titles.items()]
 
@@ -154,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/reminders/remove":
                 result = {"removed": reminder_agent.remove(str(data["id"]))}
             elif self.path == "/api/search":
-                search.start(str(data["query"]))
+                search.start(str(data["query"]), str(data.get("kind", "shop")))
                 result = search.status()
             elif self.path == "/api/key":
                 search.save_key(str(data["key"]))
@@ -175,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
         except ImportError:
             return self.reply(500, b"Run: pip install -r requirements.txt", "text/plain")
         entry = next(f for f in list_files() if f["file"] == name)
-        body = build_pdf(f"Tea Scraper: {entry['search']} ({entry['when']})", rows)
+        body = build_pdf(f"Tea Scraper: {entry['search']} ({entry['when']})", rows, entry["kind"])
         # HTTP headers must be plain ASCII, so other letters are replaced in the file name.
         pdf_name = "".join(c if c.isascii() else "_" for c in Path(name).stem) + ".pdf"
         how = "attachment" if query.get("download") else "inline"

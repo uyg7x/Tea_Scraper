@@ -41,23 +41,28 @@ def status() -> dict:
         return {**state, "lines": list(state["lines"])[-60:], "has_key": has_key()}
 
 
-def start(query: str, command: list[str] | None = None) -> None:
+def start(query: str, kind: str = "shop", command: list[str] | None = None) -> None:
     query = " ".join(query.split())[:100]
     if not query:
         raise ValueError("Type what to search for.")
-    if not is_news(query) and not has_key():
+    if kind not in ("shop", "news", "business", "jobs"):
+        raise ValueError("Unknown tab.")
+    if kind == "news" and not is_news(query):
+        query = f"{query} news"
+    news = kind in ("shop", "news") and is_news(query)
+    if not news and not has_key():
         raise ValueError("Add your Groq or Gemini API key first.")
     with LOCK:
         if state["running"]:
             raise ValueError("A search is already running.")
         state.update(running=True, query=query, found=False)
         state["lines"].clear()
-    threading.Thread(target=_run, args=(query, command), daemon=True).start()
+    threading.Thread(target=_run, args=(query, "shop" if kind == "news" else kind, command), daemon=True).start()
 
 
-def _run(query: str, command: list[str] | None) -> None:
+def _run(query: str, kind: str, command: list[str] | None) -> None:
     # No shell, and "--" so a search can never be read as an option.
-    command = command or [sys.executable, str(ROOT / "agent.py"), "--", query]
+    command = command or [sys.executable, str(ROOT / "agent.py"), "--kind", kind, "--", query]
     try:
         process = subprocess.Popen(
             command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

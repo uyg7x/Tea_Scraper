@@ -30,13 +30,14 @@ If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` 
 
 After setup, double-click `start.bat`. Type what you want in the search box and press **Search**. The first time, paste your API key in the box that appears.
 
-## The five agents
+## The six agents
 
 | Agent | Job | Skill file |
 |---|---|---|
 | Finder | If shops have under 3 results, searches the web for the product's own site | `skills/finder.md` |
 | Scraper | Finds products on each shop's page | `skills/scraper.md` |
 | Reviewer | Removes duplicates and wrong items | `skills/reviewer.md` |
+| Verifier | Marks each result Checked or Check by hand, and suggests one | `skills/verifier.md` |
 | Dashboard | Marks new and changed prices, writes a short summary | `skills/dashboard.md` |
 | Reminder | Runs searches on a schedule | `skills/reminder.md` |
 
@@ -65,6 +66,10 @@ With `.venv` active:
 ```bash
 python autostart.py on    # python autostart.py off to undo
 ```
+
+## Schools, businesses and jobs
+
+Pick the tab in the dashboard and search. Details are read from each organisation's own public pages; empty means the page did not show it. LinkedIn is not scraped (its terms forbid it); the Jobs tab has a button that opens your search there.
 
 ## News
 

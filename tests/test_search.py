@@ -16,7 +16,7 @@ def wait():
 
 def test_search_runs_and_reports_the_saved_file(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "x")
-    search.start("tea", [sys.executable, "-c", "print('Checking...'); print('Saved: a.csv')"])
+    search.start("tea", "shop", [sys.executable, "-c", "print('Checking...'); print('Saved: a.csv')"])
     result = wait()
     assert result["found"] and "Checking..." in result["lines"]
 
