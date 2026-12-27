@@ -82,7 +82,7 @@ def agent_work(name: str) -> list[dict] | None:
         work = {}
     work["reminder"] = [f"{r['query']}: {r['when']}, next {r['next_run'].replace('T', ' ')}"
                         for r in reminder_agent.load()] or ["No reminders set"]
-    titles = {"scraper": "Scraper", "reviewer": "Reviewer", "dashboard": "Dashboard", "reminder": "Reminder"}
+    titles = {"finder": "Finder", "scraper": "Scraper", "reviewer": "Reviewer", "dashboard": "Dashboard", "reminder": "Reminder"}
     return [{"agent": title, "did": work.get(k) or ["No record for this run"], "skill": load_skill(k)}
             for k, title in titles.items()]
 

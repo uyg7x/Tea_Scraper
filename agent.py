@@ -20,6 +20,7 @@ load_dotenv()  # must run before core.config reads the environment
 
 from ai import llm
 from ai.dashboard_agent import summarise
+from ai.finder_agent import FinderAgent
 from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
 from ai.worklog import news_work, shop_work
@@ -33,6 +34,7 @@ from utils.url_utils import is_challenge_html
 TOP_PER_SITE = 5
 TOP_NEWS = 15
 AT_ONCE = 3  # shops loaded at the same time
+ENOUGH = 3  # fewer products than this and the finder searches the web
 
 
 class Agent:
@@ -83,14 +85,14 @@ class Agent:
 def build_report(query, results):
     lines = [f"Tea Scraper: {query} ({datetime.now():%d %b %Y %H:%M})"]
     for site_key, (products, status) in results.items():
-        name = SITES_CONFIG[site_key]["name"]
+        name = SITES_CONFIG.get(site_key, {}).get("name", "Web search")
         if not products:
             lines.append(f"\n{name}: FAILED - {status}")
             continue
         lines.append(f"\n{name}: {len(products)} found ({status})")
         for p in products[:TOP_PER_SITE]:
             price = p["price_text"]
-            if SITES_CONFIG[site_key]["currency"] != "INR":
+            if SITES_CONFIG.get(site_key, p).get("currency", "INR") != "INR":
                 price += f" (about Rs {p['price_inr']:,.0f})"
             lines.append(f"- {price}  {p['name'][:90]}")
             if p.get("link", "N/A") != "N/A":
@@ -126,6 +128,16 @@ async def run(query, site_keys, agent):
             return result
 
     return dict(zip(site_keys, await asyncio.gather(*(one(k) for k in site_keys))))
+
+
+def find_missing(query, results, finder, fetch):
+    """Ask the finder agent only when the shops came back with little or nothing."""
+    if sum(len(found) for found, _ in results.values()) >= ENOUGH:
+        return results
+    print("Few results in the shops. Searching the web for the product's own site...")
+    found, status = asyncio.run(finder.find(query, fetch))
+    print(f"Done Web search: {len(found)} found")
+    return {**results, "web": (found, status)}
 
 
 def news_report(query, items):
@@ -233,10 +245,12 @@ def main():
     if not key:
         sys.exit("Set GROQ_API_KEY or GEMINI_API_KEY in .env.")
     sites = args.sites or list(SITES_CONFIG)
-    agent = Agent(fetch_page, SelectorAgent(api_key=key), Reviewer(api_key=key))
+    reviewer = Reviewer(api_key=key)
+    agent = Agent(fetch_page, SelectorAgent(api_key=key), reviewer)
     results = asyncio.run(run(query, sites, agent))
+    results = find_missing(query, results, FinderAgent(key, reviewer), fetch_page)
     products = [p for found, _ in results.values() for p in found]
-    names = {k: v["name"] for k, v in SITES_CONFIG.items()}
+    names = {"web": "Web search", **{k: v["name"] for k, v in SITES_CONFIG.items()}}
     deliver(query, build_report(query, results), products, key, shop_work(results, names))
 
 
