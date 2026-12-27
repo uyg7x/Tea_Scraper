@@ -1,0 +1,9 @@
+{
+  "name": "pjy-org-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p . && node -e \"require('node:fs').copyFileSync('.build/app.js','../docs/app.js')\" && node .build/build.js"
+  },
+  "devDependencies": { "typescript": "^7.0.2" }
+}
