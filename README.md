@@ -26,6 +26,14 @@ python agent.py "assam tea" --sites amazon flipkart
 
 If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
 
+## Dashboard
+
+```bash
+python -m dashboard.app
+```
+
+Opens `http://127.0.0.1:8765` with your searches, a filterable table and a link to each product. It runs only on your computer.
+
 ## Limits
 
 - Reads the first results page only.
