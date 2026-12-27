@@ -5,105 +5,71 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PJY Org: datasheets by email</title>
 <meta name="description" content="Shopping prices, jobs, school and business contacts and news, sent to you as a PDF datasheet.">
-<style>
-*{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth}
-body{font:16px/1.55 system-ui,"Segoe UI",sans-serif;color:#14304d;background:#eef7ff url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27180%27%20height%3D%27180%27%3E%3Cg%20fill%3D%27%232b8fd9%27%20fill-opacity%3D%27.10%27%3E%3Crect%20x%3D%2742%27%20y%3D%2730%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2730%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2736%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2736%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2742%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2742%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2784%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2784%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2778%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2784%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3C/g%3E%3C/svg%3E")}
-main,header,footer{max-width:960px;margin:0 auto;padding:0 16px}
-header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:18px}
-header a{text-decoration:none}
-header b{font-size:24px}
-header b,h1,h2{background:linear-gradient(90deg,#0f4c8a,#1e86d8);-webkit-background-clip:text;background-clip:text;color:transparent}
-h1,h2{width:fit-content;max-width:100%}
-mark{background:linear-gradient(transparent 55%,#bfe0ff 55%);color:inherit;font-weight:600}
-.quote{text-align:center;font-size:22px;font-style:italic;font-weight:600;color:#0f4c8a;background:linear-gradient(120deg,#e0f1ff,#cbe6ff)}
-.quote small{display:block;font-size:14px;font-style:normal;font-weight:400;margin-top:6px}
-.legal h3{margin:14px 0 4px}
-footer a{color:inherit}
-nav a{color:inherit;text-decoration:none;margin-right:16px}
-section{background:#fff;border:1px solid #cfe3f7;border-radius:12px;padding:24px 20px;margin-bottom:18px}
-h1{font-size:30px;line-height:1.25;margin-bottom:10px}
-h2{font-size:21px;margin-bottom:12px}
-h3{font-size:16px}
-.btn{display:inline-block;background:#1769b5;color:#fff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;margin-top:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
-.card{border:1px solid #cfe3f7;border-radius:10px;padding:16px}
-.price{font-size:26px;font-weight:700;margin:4px 0}
-.price small{font-size:14px;font-weight:400;color:#547291}
-.sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
-.sheet{border:1px solid #c3dcf3;box-shadow:0 3px 12px #0001;padding:16px;min-width:0;background:#fff url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27180%27%20height%3D%27180%27%3E%3Cg%20fill%3D%27%232b8fd9%27%20fill-opacity%3D%27.10%27%3E%3Crect%20x%3D%2742%27%20y%3D%2730%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2730%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2736%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2736%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2742%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2742%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2754%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2784%27%20y%3D%2760%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2784%27%20y%3D%2766%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2772%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2778%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2730%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2742%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2754%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2766%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2772%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2778%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3Crect%20x%3D%2784%27%20y%3D%2784%27%20width%3D%275%27%20height%3D%275%27/%3E%3C/g%3E%3C/svg%3E") center}
-figcaption{font-size:12px;font-weight:700;text-transform:uppercase;color:#1769b5}
-.sheet h3{text-align:center;margin-top:4px}
-.meta{text-align:center;font-size:12px;color:#547291;margin-bottom:8px}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{border:1px solid #c3dcf3;padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-th{background:#e0f0ff}
-.sheet:not(.schools) td:last-child,.schools td:nth-child(2){white-space:nowrap}
-.hide i{display:block;height:9px;margin:4px 0;border-radius:4px;background:#b5d3ee;filter:blur(2px)}
-.more{font-size:12px;color:#547291;text-align:center;margin-top:8px}
-ol,ul{padding-left:20px}
-footer{text-align:center;color:#547291;font-size:14px;padding-bottom:24px}
-@media (max-width:500px){h1{font-size:24px}}
-</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
 </head>
 <body>
-<header><b>PJY Org</b><nav><a href="#samples">Samples</a><a href="#contact">Contact</a></nav></header>
+<div class="wrap">
+<header class="glass bar"><a class="brand" href="index.html"><span class="grad">PJY Org</span></a><nav><a href="#samples">Samples</a><a href="#contact">Contact</a></nav></header>
 <main>
-<section>
-  <h1>Drink your tea. We will find it out.</h1>
-  <p>Tell us what you need. We collect <mark>shopping prices</mark>, <mark>jobs</mark>, <mark>school and business contacts</mark> and <mark>news</mark> from public web pages, and send them as a PDF with a <mark>source link for each result</mark>.</p>
-  <a class="btn" href="#samples">See samples</a>
+<section class="glass hero">
+<h1><span class="grad">Drink your tea.<br>We will find it out.</span></h1>
+<p>Tell us what you need. We collect it from public web pages and send it as a PDF with a <mark>source link for each result</mark>.</p>
+<div class="chips"><span>🛍️ Shopping</span><span>💼 Jobs</span><span>🏫 Schools</span><span>📰 News</span></div>
+<a class="btn" href="#samples">See samples</a>
 </section>
-<section id="samples">
-  <h2>What you get</h2>
-  <p style="margin-bottom:14px">Parts of real datasheets. Prices, jobs and news change, so <mark>each one shows its date</mark>.</p>
-  <div class="sheets"><figure class="sheet shopping">
-  <figcaption>Shopping</figcaption>
-  <h3>PJY Org: Fastrack watch</h3>
-  <p class="meta">27 Dec 2026, 32 products</p>
-  <table><thead><tr><th>Shop</th><th>Product</th><th>Price</th></tr></thead><tbody><tr><td>Amazon India</td><td>Analog Black Dial Unisex Watch NG38003PP05W</td><td>Rs 825</td></tr><tr><td>Amazon India</td><td>Casual Analog White Dial Men&#x27;s Watch</td><td>Rs 1,115</td></tr><tr><td>Amazon India</td><td>Bold Analog White Dial Men&#x27;s Watch</td><td>Rs 1,750</td></tr><tr><td>Amazon India</td><td>Trendies Analog Black Dial Men&#x27;s Watch</td><td>Rs 1,995</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
-  <p class="more">Preview only. The full PDF has all rows and a link for each.</p>
-</figure><figure class="sheet jobs">
-  <figcaption>Jobs</figcaption>
-  <h3>PJY Org: Job for freshers</h3>
-  <p class="meta">28 Dec 2026, 5 jobs</p>
-  <table><thead><tr><th>Job</th><th>Company and place</th><th>Date</th></tr></thead><tbody><tr><td>Fresher, US Healthcare</td><td>Carelon Global Solutions, Hyderabad</td><td>15 Dec</td></tr><tr><td>Generative AI Engineer, Freshers</td><td>Digitals AI, Hyderabad</td><td>27 Nov</td></tr><tr><td>Analyst, Accounts Payable</td><td>Flextronics International, Chennai</td><td>20 Nov</td></tr><tr><td>Warehouse Associate</td><td>Maersk, Bengaluru</td><td>01 Nov</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
-  <p class="more">Preview only. The full PDF has all rows and a link for each.</p>
-</figure><figure class="sheet schools">
-  <figcaption>Schools</figcaption>
-  <h3>PJY Org: CBSE school in Roha, Raigad</h3>
-  <p class="meta">28 Dec 2026, contacts hidden in this preview</p>
-  <table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody><tr><td>Gregorian Public School</td><td>+91 78••• •••••</td><td>gre•••@gmail.com</td></tr><tr><td>J M Rathi English School &amp; Junior College</td><td>70••• •••••</td><td>adm•••@jmreschool.com</td></tr><tr><td>Mdn Future School Roha</td><td>83••• •••••</td><td>adm•••@mdnfutureschoolroha.com</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
-  <p class="more">Preview only. The full PDF has all rows and a link for each.</p>
-</figure><figure class="sheet news">
-  <figcaption>News</figcaption>
-  <h3>PJY Org: West Bengal news</h3>
-  <p class="meta">27 Dec 2026, 106 headlines</p>
-  <table><thead><tr><th>Outlet</th><th>Headline</th><th>Date</th></tr></thead><tbody><tr><td>Telegraph India</td><td>Winter loses its chill, set to return by New Year</td><td>27 Dec</td></tr><tr><td>The Shillong Times</td><td>No VIP treatment at Gangasagar mela this year</td><td>27 Dec</td></tr><tr><td>The Hindu</td><td>West Bengal total electors stand at 6.85 crore in draft list</td><td>20 Dec</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
-  <p class="more">Preview only. The full PDF has all rows and a link for each.</p>
+<section class="glass reveal" id="samples">
+<h2>What you get</h2>
+<p class="lead">Parts of real datasheets. Prices, jobs and news change, so <mark>each one shows its date</mark>.</p>
+<div class="sheets"><figure class="sheet shopping">
+<figcaption>🛍️ Shopping</figcaption>
+<h3>PJY Org: Fastrack watch</h3>
+<p class="meta">27 Dec 2026, 32 products</p>
+<table><thead><tr><th>Shop</th><th>Product</th><th>Price</th></tr></thead><tbody><tr><td>Amazon India</td><td>Analog Black Dial Unisex Watch NG38003PP05W</td><td>Rs 825</td></tr><tr><td>Amazon India</td><td>Casual Analog White Dial Men's Watch</td><td>Rs 1,115</td></tr><tr><td>Amazon India</td><td>Bold Analog White Dial Men's Watch</td><td>Rs 1,750</td></tr><tr><td>Amazon India</td><td>Trendies Analog Black Dial Men's Watch</td><td>Rs 1,995</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
+<p class="more">Preview only. The full PDF has all rows and a link for each.</p>
+</figure>
+<figure class="sheet jobs">
+<figcaption>💼 Jobs</figcaption>
+<h3>PJY Org: Job for freshers</h3>
+<p class="meta">28 Dec 2026, 5 jobs</p>
+<table><thead><tr><th>Job</th><th>Company and place</th><th>Date</th></tr></thead><tbody><tr><td>Fresher, US Healthcare</td><td>Carelon Global Solutions, Hyderabad</td><td>15 Dec</td></tr><tr><td>Generative AI Engineer, Freshers</td><td>Digitals AI, Hyderabad</td><td>27 Nov</td></tr><tr><td>Analyst, Accounts Payable</td><td>Flextronics International, Chennai</td><td>20 Nov</td></tr><tr><td>Warehouse Associate</td><td>Maersk, Bengaluru</td><td>01 Nov</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
+<p class="more">Preview only. The full PDF has all rows and a link for each.</p>
+</figure>
+<figure class="sheet schools">
+<figcaption>🏫 Schools</figcaption>
+<h3>PJY Org: CBSE school in Roha, Raigad</h3>
+<p class="meta">28 Dec 2026, contacts hidden in this preview</p>
+<table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody><tr><td>Gregorian Public School</td><td>+91 78••• •••••</td><td>gre•••@gmail.com</td></tr><tr><td>J M Rathi English School &amp; Junior College</td><td>70••• •••••</td><td>adm•••@jmreschool.com</td></tr><tr><td>Mdn Future School Roha</td><td>83••• •••••</td><td>adm•••@mdnfutureschoolroha.com</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
+<p class="more">Preview only. The full PDF has all rows and a link for each.</p>
+</figure>
+<figure class="sheet news">
+<figcaption>📰 News</figcaption>
+<h3>PJY Org: West Bengal news</h3>
+<p class="meta">27 Dec 2026, 106 headlines</p>
+<table><thead><tr><th>Outlet</th><th>Headline</th><th>Date</th></tr></thead><tbody><tr><td>Telegraph India</td><td>Winter loses its chill, set to return by New Year</td><td>27 Dec</td></tr><tr><td>The Shillong Times</td><td>No VIP treatment at Gangasagar mela this year</td><td>27 Dec</td></tr><tr><td>The Hindu</td><td>West Bengal total electors stand at 6.85 crore in draft list</td><td>20 Dec</td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr><tr class="hide" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td></tr></tbody></table>
+<p class="more">Preview only. The full PDF has all rows and a link for each.</p>
 </figure></div>
 </section>
-<section class="quote">"One cup of tea. One clear answer."<small>You relax, we do the searching.</small></section>
-<section>
-  <h2>How it works</h2>
-  <ol><li><mark>Email us</mark> what you want to find.</li><li>We agree on the details with you.</li><li>We send your <mark>datasheet as a PDF</mark>.</li></ol>
+<section class="glass quote reveal">"One cup of tea. One clear answer."<small>You relax, we do the searching.</small></section>
+<section class="glass reveal">
+<h2>How it works</h2>
+<ol class="steps">
+<li><mark>Email us</mark> what you want to find.</li>
+<li>We agree on the details with you.</li>
+<li>We send your <mark>datasheet as a PDF</mark>.</li>
+</ol>
 </section>
-<section class="quote">"Good decisions start with good information."<small>Start yours with a cup of tea.</small></section>
-<section id="contact">
-  <h2>Contact</h2>
-  <p>Email: <a id="mail"></a></p>
-  <p>Tell us your search, for example "teacher jobs in Kolkata".</p>
-  <a class="btn" id="order">Email your search</a>
+<section class="glass quote reveal">"Good decisions start with good information."<small>Start yours with a cup of tea.</small></section>
+<section class="glass contact reveal" id="contact">
+<h2>Contact us</h2>
+<p>Tell us your search, for example "teacher jobs in Kolkata".</p>
+<p><a href="mailto:dharmendrakushwaha1137@gmail.com">dharmendrakushwaha1137@gmail.com</a></p>
+<a class="btn" href="mailto:dharmendrakushwaha1137@gmail.com?subject=PJY%20Org%3A%20new%20search&amp;body=What%20I%20want%20to%20find%3A%0AMy%20name%3A%0A">Email your search</a>
 </section>
 </main>
 <footer><p><a href="terms.html">Terms and Conditions</a> · <a href="privacy.html">Privacy Policy</a></p><p>Built by PJY Team</p></footer>
-<script>
-// Used everywhere on this page.
-const EMAIL = "dharmendrakushwaha1137@gmail.com";
-const mail = document.getElementById("mail"), order = document.getElementById("order");
-mail.textContent = EMAIL; mail.href = "mailto:" + EMAIL;
-order.href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("PJY Org: new search") +
-  "&body=" + encodeURIComponent("What I want to find:\nMy name:\n");
-</script>
+</div>
 </body>
 </html>
