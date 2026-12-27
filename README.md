@@ -49,6 +49,18 @@ python reminder.py run
 
 Reminders run only while the dashboard or `reminder.py run` is open and the computer is on. Use one of the two, not both.
 
+## Price history
+
+The dashboard draws price charts from your saved runs of the same search. "Cheaper" and "dearer" mean compared with prices **you** collected, so more runs give a better picture.
+
+## Start with Windows
+
+With `.venv` active:
+
+```bash
+python autostart.py on    # python autostart.py off to undo
+```
+
 ## News
 
 Any search with the word **news** reads Google News instead of shops and needs no AI key: `news`, `sports news`, `international news`, `national news`, `cricket news`.

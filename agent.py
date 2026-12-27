@@ -8,6 +8,7 @@ import argparse
 import asyncio
 import csv
 import getpass
+import json
 import sys
 from datetime import datetime
 from urllib.parse import quote_plus
@@ -21,6 +22,7 @@ from ai import llm
 from ai.dashboard_agent import summarise
 from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
+from ai.worklog import news_work, shop_work
 from core.news import fetch_news, is_news
 from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, AI_API_KEY, SITES_CONFIG
 from core.validators import DataValidator
@@ -145,13 +147,15 @@ def previous_rows(query):
         return list(csv.DictReader(f))
 
 
-def deliver(query, report, rows, key=""):
+def deliver(query, report, rows, key="", work=None):
     print("\n" + report)
     if rows:
         previous = previous_rows(query)  # read before the new file is written
         path = save_csv(query, rows)
         summary = summarise(query, rows, previous, key)
         path.with_suffix(".summary.txt").write_text(summary, encoding="utf-8")
+        work = {**(work or {}), "dashboard": summary.splitlines()}
+        path.with_suffix(".work.json").write_text(json.dumps(work), encoding="utf-8")
         report = f"{summary}\n\n{report}"
         print(f"\n{summary}\n\nSaved: {path}")
     sent, failed = send_report(f"Tea Scraper: {query}", report)
@@ -218,7 +222,7 @@ def main():
             items = fetch_news(query)
         except (requests.RequestException, SyntaxError) as e:  # SyntaxError: bad XML
             sys.exit(f"Could not get the news: {type(e).__name__}")
-        deliver(query, news_report(query, items), items, AI_API_KEY)
+        deliver(query, news_report(query, items), items, AI_API_KEY, news_work(items))
 
     key = get_api_key() if interactive else AI_API_KEY
     if not key:
@@ -227,7 +231,8 @@ def main():
     agent = Agent(fetch_page, SelectorAgent(api_key=key), Reviewer(api_key=key))
     results = asyncio.run(run(query, sites, agent))
     products = [p for found, _ in results.values() for p in found]
-    deliver(query, build_report(query, results), products, key)
+    names = {k: v["name"] for k, v in SITES_CONFIG.items()}
+    deliver(query, build_report(query, results), products, key, shop_work(results, names))
 
 
 if __name__ == "__main__":

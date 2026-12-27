@@ -23,6 +23,23 @@ button.go,button.del{font:inherit;font-weight:600;border-radius:8px;border:1px s
 button.del{background:none;color:var(--accent);padding:2px 8px;font-size:13px}
 .item{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:6px}
 .item small{display:block;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.panel[hidden]{display:none}
+.panel svg{display:block;width:100%;height:auto}
+.panel svg text{fill:var(--muted);font-size:11px}
+.panel svg .grid{stroke:var(--line)}
+.head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.note{font-size:13px;color:var(--muted)}
+button.spark{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 6px;cursor:pointer;color:var(--accent)}
+button.spark small{display:block;color:var(--muted);font-size:11px;white-space:nowrap}
+summary{cursor:pointer;font-weight:600}
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
+.agent{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.agent ul{margin:6px 0 8px;padding-left:18px;font-size:13px;max-height:140px;overflow:auto}
+.agent summary{font-size:13px;font-weight:400;color:var(--muted)}
+.agent pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,Consolas,monospace;margin-top:6px}
 #remindmsg{font-size:13px;color:var(--muted)}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;padding:0 24px 32px}
 aside,main{min-width:0}
@@ -70,6 +87,10 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
   <main>
     <div class="summary" id="summary" hidden></div>
     <div class="stats" id="stats"></div>
+    <section class="panel" id="chartbox" hidden>
+      <div class="head"><h2 id="charttitle"></h2><button class="del" id="chartall" hidden>Show all shops</button></div>
+      <div id="chart"></div><div class="legend" id="legend"></div><p class="note" id="chartnote"></p>
+    </section>
     <div class="tools">
       <input id="q" type="search" placeholder="Filter by product name" aria-label="Filter by product name">
       <select id="shop" aria-label="Shop"></select>
@@ -82,16 +103,92 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
       <a class="pdf main" id="download" hidden>Download PDF</a>
     </div>
     <div class="table"><table>
-      <thead><tr><th id="sitehead">Shop</th><th id="namehead">Product</th><th id="valuehead">Price</th><th>Source</th></tr></thead>
+      <thead><tr><th id="sitehead">Shop</th><th id="namehead">Product</th><th id="valuehead">Price</th><th id="trendhead">Trend</th><th>Source</th></tr></thead>
       <tbody id="rows"></tbody>
     </table><div class="empty" id="empty" hidden></div></div>
+    <details class="panel" style="margin-top:12px"><summary>What the agents did</summary><div class="agents" id="agents"></div></details>
   </main>
 </div>
 <script>
 // Scraped text is only ever set with textContent, never as HTML.
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
-let rows = [], current = null, changes = {};
+let rows = [], current = null, changes = {}, shopHistory = {}, picked = null;
+
+const COLORS = ["#2e9e6b", "#3a78c2", "#d9772b", "#a259c4", "#c4475a", "#2b9aa8", "#8a8f2a", "#7b6ad6", "#b0663a", "#5f7480"];
+const rupees = v => "₹" + Math.round(v).toLocaleString("en-IN");
+const svg = (tag, attrs = {}, text) => {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const when = t => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+// series: [{name, points: [[time, price]]}]
+function lineChart(series) {
+  const W = 720, H = 220, L = 64, R = 16, T = 12, B = 28;
+  const all = series.flatMap(s => s.points), times = all.map(p => +new Date(p[0])), values = all.map(p => p[1]);
+  const t0 = Math.min(...times), t1 = Math.max(...times);
+  const pad = (Math.max(...values) - Math.min(...values)) * 0.15 || Math.max(...values) * 0.05 || 1;
+  const low = Math.max(0, Math.min(...values) - pad), high = Math.max(...values) + pad;
+  const x = t => t1 === t0 ? (L + W - R) / 2 : L + (new Date(t) - t0) / (t1 - t0) * (W - L - R);
+  const y = v => T + (high - v) / (high - low) * (H - T - B);
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Price history" });
+  for (let i = 0; i <= 3; i++) {
+    const v = low + (high - low) * i / 3;
+    root.append(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" }),
+      svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, rupees(v)));
+  }
+  root.append(svg("text", { x: L, y: H - 8 }, when(t0)));
+  if (t1 !== t0) root.append(svg("text", { x: W - R, y: H - 8, "text-anchor": "end" }, when(t1)));
+  series.forEach(s => {
+    root.append(svg("polyline", { points: s.points.map(p => x(p[0]) + "," + y(p[1])).join(" "), fill: "none", stroke: s.color, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    s.points.forEach(p => {
+      const dot = svg("circle", { cx: x(p[0]), cy: y(p[1]), r: 4, fill: s.color });
+      dot.append(svg("title", {}, `${s.name}: ${rupees(p[1])} on ${when(p[0])}`));
+      root.append(dot);
+    });
+  });
+  return root;
+}
+
+function spark(points) {
+  const v = points.map(p => p[1]), min = Math.min(...v), range = Math.max(...v) - min;
+  const root = svg("svg", { width: 72, height: 20, "aria-hidden": "true" });
+  const at = (p, i) => (v.length > 1 ? 2 + i * 68 / (v.length - 1) : 36) + "," + (range ? 17 - (p - min) / range * 14 : 10);
+  root.append(svg("polyline", { points: v.map(at).join(" "), fill: "none", stroke: "currentColor", "stroke-width": 2 }));
+  if (v.length === 1) root.append(svg("circle", { cx: 36, cy: 10, r: 3, fill: "currentColor" }));
+  return root;
+}
+
+function drawChart() {
+  const names = Object.keys(shopHistory).sort();
+  const series = picked ? [{ name: picked.site, points: picked.history.points, color: COLORS[0] }]
+    : names.map((n, i) => ({ name: n, points: shopHistory[n], color: COLORS[i % COLORS.length] }));
+  $("chartbox").hidden = !series.length;
+  if (!series.length) return;
+  $("charttitle").textContent = picked ? picked.name : "Lowest price in each shop, run by run";
+  $("chartall").hidden = !picked;
+  $("chart").replaceChildren(lineChart(series));
+  $("legend").replaceChildren(...series.map(s => {
+    const item = el("span", ""), dot = el("i", "");
+    dot.style.background = s.color; item.append(dot, s.name); return item;
+  }));
+  const runs = Math.max(...series.map(s => s.points.length));
+  $("chartnote").textContent = picked ? picked.history.verdict + " (from your own saved runs)."
+    : runs < 2 ? "Run the same search again later to see the price move." : "Click a trend line in the table to see one product.";
+}
+
+function showAgents(list) {
+  $("agents").replaceChildren(...list.map(a => {
+    const card = el("div", "", "agent"), done = el("ul", ""), skill = el("details", "");
+    done.append(...a.did.map(line => el("li", line)));
+    skill.append(el("summary", "Skill it follows"), el("pre", a.skill));
+    card.append(el("b", a.agent + " agent"), done, skill);
+    return card;
+  }));
+}
 
 function draw() {
   const q = $("q").value.toLowerCase(), shop = $("shop").value, sort = $("sort").value;
@@ -100,6 +197,7 @@ function draw() {
   $("sitehead").textContent = news ? "Outlet" : "Shop";
   $("namehead").textContent = news ? "Headline" : "Product";
   $("valuehead").textContent = news ? "Published" : "Price";
+  $("trendhead").hidden = news;
   if (!news || sort === "name") list.sort((a, b) => sort === "name" ? (a.name || "").localeCompare(b.name || "")
     : (sort === "low" ? 1 : -1) * (a.price_inr - b.price_inr));
   $("rows").replaceChildren(...list.map(r => {
@@ -109,10 +207,18 @@ function draw() {
       a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = r.link;
       link.append(a);
     } else link.textContent = "No link";
+    const trend = el("td");
+    if (r.history) {
+      const b = el("button", "", "spark");
+      b.append(spark(r.history.points), el("small", r.history.verdict));
+      b.onclick = () => { picked = r; drawChart(); $("chartbox").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+      trend.append(b);
+    }
+    trend.hidden = news;
     const name = el("td", r.name);
     const c = changes[r.link && r.link !== "N/A" ? r.link : r.site + "|" + r.name];
     if (c) name.append(el("span", c.kind === "new" ? "New" : (c.kind === "down" ? "▼ ₹" : "▲ ₹") + c.by.toLocaleString("en-IN"), "tag " + c.kind));
-    tr.append(el("td", r.site, "shop"), name, el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), link);
+    tr.append(el("td", r.site, "shop"), name, el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), trend, link);
     return tr;
   }));
   $("empty").hidden = list.length > 0;
@@ -131,9 +237,11 @@ async function open_(file) {
   $("view").hidden = $("download").hidden = false;
   document.querySelectorAll(".file").forEach(b => b.setAttribute("aria-current", b.dataset.file === file));
   const get = async path => (await fetch(path + encodeURIComponent(file))).json();
-  const [data, info] = await Promise.all([get("/api/rows?file="), get("/api/insights?file=")]);
+  const [data, info, past, work] = await Promise.all(["rows", "insights", "history", "agents"].map(n => get(`/api/${n}?file=`)));
   if (current !== file) return;
-  rows = data; changes = info.changes;
+  rows = data; changes = info.changes; shopHistory = past.shops; picked = null;
+  rows.forEach((r, i) => r.history = past.items[i]);
+  drawChart(); showAgents(work);
   $("summary").textContent = info.summary;
   $("summary").hidden = !info.summary;
   const shops = [...new Set(rows.map(r => r.site))].sort();
@@ -176,6 +284,7 @@ async function start() {
   if (files.length) open_(files[0].file);
   else { $("shop").replaceChildren(new Option("All shops", "")); draw(); }
 }
+$("chartall").onclick = () => { picked = null; drawChart(); };
 ["q", "shop", "sort"].forEach(id => $(id).addEventListener("input", draw));
 start();
 reminders();
