@@ -116,6 +116,9 @@ class SelectorAgent:
         try:
             raw = self.ask(PROMPT.format(query=query, html=shrink_html(html, llm.html_limit(self.api_key))))
             sel = json.loads(re.search(r"\{.*\}", raw, re.DOTALL).group())
+            if not all(isinstance(sel.get(k), str) and sel[k].strip() for k in ("card", "name", "price")):
+                logger.warning(f"[{site_key}] the AI found no product list on this page")
+                return []
         except Exception as e:
             logger.warning(f"[{site_key}] repair failed: {e}")
             return []

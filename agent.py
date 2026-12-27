@@ -61,6 +61,8 @@ class Agent:
                 return [], "site showed a bot check; skipped"
             return [], "page loaded but no products could be read"
         unique, review_note = self.reviewer.review(products, query)
+        if not unique:
+            return [], "products found, but none matched your search"
         rate = CURRENCY_TO_INR.get(SITES_CONFIG[site_key].get("currency", "INR"), 1.0)
         for p in unique:
             p["site"] = SITES_CONFIG[site_key]["name"]
@@ -157,7 +159,7 @@ def ask_sites():
     answer = input("Which shops? Numbers like 1,3 (Enter = all): ")
     picked = [keys[int(t) - 1] for t in answer.replace(" ", "").split(",")
               if t.isdigit() and 1 <= int(t) <= len(keys)]
-    if answer.strip() and not picked:
+    if answer.strip().lower() not in ("", "all") and not picked:
         print("No matching number, so searching all shops.")
     return list(dict.fromkeys(picked)) or keys
 
