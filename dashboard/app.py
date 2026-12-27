@@ -16,7 +16,7 @@ load_dotenv()
 from ai import reminder_agent
 from ai.dashboard_agent import compare
 from ai.skills import load_skill
-from dashboard import history
+from dashboard import history, search
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -130,6 +130,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, json.dumps(data).encode(), "application/json")
         if url.path == "/api/reminders":
             return self.reply(200, json.dumps(reminder_agent.load()).encode(), "application/json")
+        if url.path == "/api/search":
+            return self.reply(200, json.dumps(search.status()).encode(), "application/json")
         if url.path == "/pdf":
             return self.send_pdf(parse_qs(url.query))
         return self.reply(404, b"Not found", "text/plain")
@@ -151,6 +153,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = reminder_agent.add(str(data["query"]), str(data["when"]))
             elif self.path == "/api/reminders/remove":
                 result = {"removed": reminder_agent.remove(str(data["id"]))}
+            elif self.path == "/api/search":
+                search.start(str(data["query"]))
+                result = search.status()
+            elif self.path == "/api/key":
+                search.save_key(str(data["key"]))
+                result = {"saved": True}
             else:
                 return self.reply(404, b"Not found", "text/plain")
         except (ValueError, KeyError, TypeError) as e:
