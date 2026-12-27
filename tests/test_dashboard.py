@@ -1,4 +1,9 @@
+from io import BytesIO
+
+import pytest
+
 from dashboard import app
+from dashboard.pdf import build_pdf
 
 
 def test_only_result_files_can_be_read(tmp_path, monkeypatch):
@@ -12,3 +17,13 @@ def test_only_result_files_can_be_read(tmp_path, monkeypatch):
     assert app.read_rows(entry["file"])[0]["price_text"] == "₹100"
     assert app.read_rows("secret.csv") is None
     assert app.read_rows("../.env") is None
+
+
+def test_pdf_has_the_product_and_its_link():
+    reader = pytest.importorskip("pypdf").PdfReader
+    pdf = build_pdf("Tea Scraper: assam tea", [
+        {"site": "Flipkart", "name": "Assam <Gold> Tea", "price_text": "₹100",
+         "link": "https://x.test/p?a=1&b=2"}])
+    page = reader(BytesIO(pdf)).pages[0]
+    assert "Assam <Gold> Tea" in page.extract_text() and "Rs 100" in page.extract_text()
+    assert page["/Annots"][0].get_object()["/A"]["/URI"] == "https://x.test/p?a=1&b=2"

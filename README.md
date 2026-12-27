@@ -32,7 +32,7 @@ If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` 
 python -m dashboard.app
 ```
 
-Opens `http://127.0.0.1:8765` with your searches, a filterable table and a link to each product. It runs only on your computer.
+Opens `http://127.0.0.1:8765` with your searches, a filterable table and a link to each product. **View PDF** and **Download PDF** give the whole search as a PDF with clickable links. It runs only on your computer.
 
 ## Limits
 

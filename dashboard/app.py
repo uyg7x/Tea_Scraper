@@ -35,9 +35,11 @@ def read_rows(name: str) -> list[dict] | None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self, status: int, body: bytes, kind: str):
+    def reply(self, status: int, body: bytes, kind: str, disposition: str = ""):
         self.send_response(status)
-        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Type", f"{kind}; charset=utf-8" if kind != "application/pdf" else kind)
+        if disposition:
+            self.send_header("Content-Disposition", disposition)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -56,7 +58,25 @@ class Handler(BaseHTTPRequestHandler):
             rows = read_rows(parse_qs(url.query).get("file", [""])[0])
             if rows is not None:
                 return self.reply(200, json.dumps(rows).encode(), "application/json")
+        if url.path == "/pdf":
+            return self.send_pdf(parse_qs(url.query))
         return self.reply(404, b"Not found", "text/plain")
+
+    def send_pdf(self, query: dict):
+        name = query.get("file", [""])[0]
+        rows = read_rows(name)
+        if rows is None:
+            return self.reply(404, b"Not found", "text/plain")
+        try:
+            from dashboard.pdf import build_pdf
+        except ImportError:
+            return self.reply(500, b"Run: pip install -r requirements.txt", "text/plain")
+        entry = next(f for f in list_files() if f["file"] == name)
+        body = build_pdf(f"Tea Scraper: {entry['search']} ({entry['when']})", rows)
+        # HTTP headers must be plain ASCII, so other letters are replaced in the file name.
+        pdf_name = "".join(c if c.isascii() else "_" for c in Path(name).stem) + ".pdf"
+        how = "attachment" if query.get("download") else "inline"
+        return self.reply(200, body, "application/pdf", f'{how}; filename="{pdf_name}"')
 
     def log_message(self, *args):  # keep the terminal quiet
         pass
