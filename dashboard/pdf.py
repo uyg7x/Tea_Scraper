@@ -17,7 +17,8 @@ def plain(text: str) -> str:
 def build_pdf(title: str, rows: list[dict]) -> bytes:
     styles = getSampleStyleSheet()
     small = styles["BodyText"]
-    data = [["Shop", "Product", "Price", "Source"]]
+    news = bool(rows) and not rows[0].get("price_inr")
+    data = [["Outlet", "Headline", "Published", "Link"] if news else ["Shop", "Product", "Price", "Source"]]
     for row in rows:
         link = row.get("link") or ""
         source = (f'<link href={quoteattr(link)} color="#1f6f4a"><u>Open</u></link>'
@@ -39,5 +40,5 @@ def build_pdf(title: str, rows: list[dict]) -> bytes:
     doc = SimpleDocTemplate(out, pagesize=A4, title=plain(title),
                             leftMargin=30, rightMargin=30, topMargin=36, bottomMargin=36)
     doc.build([Paragraph(escape(plain(title)), styles["Title"]),
-               Paragraph(f"{len(rows)} products", small), Spacer(1, 10), table])
+               Paragraph(f"{len(rows)} {'headlines' if news else 'products'}", small), Spacer(1, 10), table])
     return out.getvalue()

@@ -15,7 +15,7 @@ An AI agent that searches online shops and sends you the products and prices.
 ```bash
 pip install -r requirements.txt
 python -m camoufox fetch
-python agent.py           # asks for your Groq or Gemini key, the product and the shops
+python agent.py           # asks what to search (and your Groq or Gemini key if not saved)
 ```
 
 For Telegram or email, copy `.env.example` to `.env` and fill it in. To skip the questions:
@@ -25,6 +25,10 @@ python agent.py "assam tea" --sites amazon flipkart
 ```
 
 If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
+
+## News
+
+Any search with the word **news** reads Google News instead of shops and needs no AI key: `news`, `sports news`, `international news`, `national news`, `cricket news`.
 
 ## Dashboard
 

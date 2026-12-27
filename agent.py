@@ -1,6 +1,7 @@
 """AI agent: open each shop, read products, repair selectors, send the results.
 
-    python agent.py                      # asks for everything
+    python agent.py                      # asks what to search, then checks every shop
+    python agent.py "sports news"        # any search with the word news
     python agent.py "assam tea" --sites amazon flipkart
 """
 import argparse
@@ -19,6 +20,7 @@ load_dotenv()  # must run before core.config reads the environment
 from ai import llm
 from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
+from core.news import fetch_news, is_news
 from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, AI_API_KEY, SITES_CONFIG
 from core.validators import DataValidator
 from utils.browser import fetch_page
@@ -26,6 +28,8 @@ from utils.notify import send_report
 from utils.url_utils import is_challenge_html
 
 TOP_PER_SITE = 5
+TOP_NEWS = 15
+AT_ONCE = 3  # shops loaded at the same time
 
 
 class Agent:
@@ -34,6 +38,7 @@ class Agent:
         self.selectors = selector_agent or SelectorAgent()
         self.reviewer = reviewer or Reviewer()
         self.validator = DataValidator()
+        self.reading = None  # lock: one AI call and selector save at a time
 
     def _valid(self, products, query):
         return self.validator.filter_products([dict(p) for p in products], query)
@@ -53,14 +58,16 @@ class Agent:
             html = await self.fetch(url, site_key)
             if not html:
                 return [], "no page returned (blocked or offline)"
-            products, how = self.read_page(site_key, html, query)
+            self.reading = self.reading or asyncio.Lock()
+            async with self.reading:  # in a thread, so other pages keep loading
+                products, how = await asyncio.to_thread(self.read_page, site_key, html, query)
         except Exception as e:
             return [], f"error: {type(e).__name__}: {e}"
         if not products:
             if is_challenge_html(html):
                 return [], "site showed a bot check; skipped"
             return [], "page loaded but no products could be read"
-        unique, review_note = self.reviewer.review(products, query)
+        unique, review_note = await asyncio.to_thread(self.reviewer.review, products, query)
         if not unique:
             return [], "products found, but none matched your search"
         rate = CURRENCY_TO_INR.get(SITES_CONFIG[site_key].get("currency", "INR"), 1.0)
@@ -105,12 +112,39 @@ def save_csv(query, products):
 
 
 async def run(query, site_keys, agent):
-    results = {}
-    for key in site_keys:
-        print(f"Checking {SITES_CONFIG[key]['name']}...")
-        results[key] = await agent.run_site(key, query)
-        await asyncio.sleep(3)  # go easy on the shops
-    return results
+    """Check different shops side by side; each shop is visited only once."""
+    slots = asyncio.Semaphore(AT_ONCE)
+
+    async def one(key):
+        async with slots:
+            print(f"Checking {SITES_CONFIG[key]['name']}...")
+            result = await agent.run_site(key, query)
+            print(f"Done {SITES_CONFIG[key]['name']}: {len(result[0])} found")
+            return result
+
+    return dict(zip(site_keys, await asyncio.gather(*(one(k) for k in site_keys))))
+
+
+def news_report(query, items):
+    lines = [f"Tea Scraper: {query} ({datetime.now():%d %b %Y %H:%M}), {len(items)} headlines"]
+    for item in items[:TOP_NEWS]:
+        lines.append(f"- {item['name']} ({item['site']}, {item['price_text']})")
+        lines.append(f"  {item['link']}")
+    return "\n".join(lines)
+
+
+def deliver(query, report, rows):
+    print("\n" + report)
+    if rows:
+        print(f"\nSaved: {save_csv(query, rows)}")
+    sent, failed = send_report(f"Tea Scraper: {query}", report)
+    if sent:
+        print(f"Sent by {', '.join(sent)}.")
+    if failed:
+        print(f"Could not send by {', '.join(failed)}.")
+    if not sent and not failed:
+        print("Nothing sent: add Telegram or email settings to .env (see .env.example).")
+    sys.exit(0 if rows and not failed else 1)
 
 
 def key_works(key):
@@ -152,18 +186,6 @@ def ask_query():
             return query
 
 
-def ask_sites():
-    keys = list(SITES_CONFIG)
-    for n, key in enumerate(keys, 1):
-        print(f"  {n}. {SITES_CONFIG[key]['name']}")
-    answer = input("Which shops? Numbers like 1,3 (Enter = all): ")
-    picked = [keys[int(t) - 1] for t in answer.replace(" ", "").split(",")
-              if t.isdigit() and 1 <= int(t) <= len(keys)]
-    if answer.strip().lower() not in ("", "all") and not picked:
-        print("No matching number, so searching all shops.")
-    return list(dict.fromkeys(picked)) or keys
-
-
 def main():
     parser = argparse.ArgumentParser(description="Tea Scraper AI agent")
     parser.add_argument("query", nargs="?", help="product to search for (asked if left out)")
@@ -173,30 +195,22 @@ def main():
         sys.stdout.reconfigure(errors="replace")
 
     interactive = sys.stdin.isatty()
-    if interactive:
-        key = get_api_key()
-    else:  # scheduled run: nobody to ask
-        key = AI_API_KEY
-        if not key or not args.query:
-            sys.exit("Give a search term and set GROQ_API_KEY or GEMINI_API_KEY in .env.")
-    query = args.query or ask_query()
-    sites = args.sites or (ask_sites() if interactive else list(SITES_CONFIG))
-    agent = Agent(fetch_page, SelectorAgent(api_key=key), Reviewer(api_key=key))
+    query = args.query or (ask_query() if interactive else sys.exit("Give a search term."))
+    if is_news(query):
+        try:
+            items = fetch_news(query)
+        except (requests.RequestException, SyntaxError) as e:  # SyntaxError: bad XML
+            sys.exit(f"Could not get the news: {type(e).__name__}")
+        deliver(query, news_report(query, items), items)
 
+    key = get_api_key() if interactive else AI_API_KEY
+    if not key:
+        sys.exit("Set GROQ_API_KEY or GEMINI_API_KEY in .env.")
+    sites = args.sites or list(SITES_CONFIG)
+    agent = Agent(fetch_page, SelectorAgent(api_key=key), Reviewer(api_key=key))
     results = asyncio.run(run(query, sites, agent))
-    report = build_report(query, results)
-    print("\n" + report)
     products = [p for found, _ in results.values() for p in found]
-    if products:
-        print(f"\nSaved: {save_csv(query, products)}")
-    sent, failed = send_report(f"Tea Scraper: {query}", report)
-    if sent:
-        print(f"Sent by {', '.join(sent)}.")
-    if failed:
-        print(f"Could not send by {', '.join(failed)}.")
-    if not sent and not failed:
-        print("Nothing sent: add Telegram or email settings to .env (see .env.example).")
-    sys.exit(0 if products and not failed else 1)
+    deliver(query, build_report(query, results), products)
 
 
 if __name__ == "__main__":

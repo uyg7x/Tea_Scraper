@@ -56,7 +56,7 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
       <a class="pdf main" id="download" hidden>Download PDF</a>
     </div>
     <div class="table"><table>
-      <thead><tr><th>Shop</th><th>Product</th><th>Price</th><th>Source</th></tr></thead>
+      <thead><tr><th id="sitehead">Shop</th><th id="namehead">Product</th><th id="valuehead">Price</th><th>Source</th></tr></thead>
       <tbody id="rows"></tbody>
     </table><div class="empty" id="empty" hidden></div></div>
   </main>
@@ -70,7 +70,11 @@ let rows = [], current = null;
 function draw() {
   const q = $("q").value.toLowerCase(), shop = $("shop").value, sort = $("sort").value;
   const list = rows.filter(r => (!shop || r.site === shop) && (r.name || "").toLowerCase().includes(q));
-  list.sort((a, b) => sort === "name" ? (a.name || "").localeCompare(b.name || "")
+  const news = rows.length > 0 && !rows[0].price_inr;
+  $("sitehead").textContent = news ? "Outlet" : "Shop";
+  $("namehead").textContent = news ? "Headline" : "Product";
+  $("valuehead").textContent = news ? "Published" : "Price";
+  if (!news || sort === "name") list.sort((a, b) => sort === "name" ? (a.name || "").localeCompare(b.name || "")
     : (sort === "low" ? 1 : -1) * (a.price_inr - b.price_inr));
   $("rows").replaceChildren(...list.map(r => {
     const tr = el("tr"), link = el("td");
@@ -79,15 +83,15 @@ function draw() {
       a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = r.link;
       link.append(a);
     } else link.textContent = "No link";
-    tr.append(el("td", r.site, "shop"), el("td", r.name), el("td", r.price_text || "₹" + r.price_inr, "price"), link);
+    tr.append(el("td", r.site, "shop"), el("td", r.name), el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), link);
     return tr;
   }));
   $("empty").hidden = list.length > 0;
   $("empty").textContent = rows.length ? "Nothing matches your filter." : "No results yet. Run: python agent.py";
   const low = list.length ? Math.min(...list.map(r => +r.price_inr)) : null;
   $("stats").replaceChildren(...[
-    [list.length, "products"], [new Set(list.map(r => r.site)).size, "shops"],
-    [low === null ? "-" : "₹" + low.toLocaleString("en-IN"), "lowest (approx.)"],
+    [list.length, news ? "headlines" : "products"], [new Set(list.map(r => r.site)).size, news ? "outlets" : "shops"],
+    ...(news ? [] : [[low === null ? "-" : "₹" + low.toLocaleString("en-IN"), "lowest (approx.)"]]),
   ].map(([value, label]) => { const d = el("div", "", "stat"); d.append(el("b", value), el("span", label)); return d; }));
 }
 
