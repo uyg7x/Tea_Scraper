@@ -52,10 +52,12 @@ def insights(name: str) -> dict | None:
     if index is None:
         return None
     older = next((f for f in files[index + 1:] if f["search"] == files[index]["search"]), None)
-    changes = compare(read_rows(name), read_rows(older["file"]) if older else [])
+    rows = read_rows(name)
+    changes = compare(rows, read_rows(older["file"]) if older else [])
     summary = (DATA_DIR / name).with_suffix(".summary.txt")
+    news = bool(rows) and not rows[0].get("price_inr")  # older news runs saved one too
     return {
-        "summary": summary.read_text(encoding="utf-8") if summary.exists() else "",
+        "summary": summary.read_text(encoding="utf-8") if summary.exists() and not news else "",
         "changes": changes,
     }
 

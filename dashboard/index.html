@@ -40,6 +40,7 @@ summary{cursor:pointer;font-weight:600}
 .agent ul{margin:6px 0 8px;padding-left:18px;font-size:13px;max-height:140px;overflow:auto}
 .agent summary{font-size:13px;font-weight:400;color:var(--muted)}
 .agent pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,Consolas,monospace;margin-top:6px}
+.thumb{float:left;width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-right:12px}
 #remindmsg{font-size:13px;color:var(--muted)}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;padding:0 24px 32px}
 aside,main{min-width:0}
@@ -215,7 +216,14 @@ function draw() {
       trend.append(b);
     }
     trend.hidden = news;
-    const name = el("td", r.name);
+    const name = el("td", "");
+    if (!news && /^https:\/\//i.test(r.image_url || "")) {
+      const img = el("img", "", "thumb");
+      img.src = r.image_url; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+      img.onerror = () => img.remove();
+      name.append(img);
+    }
+    name.append(r.name ?? "");
     const c = changes[r.link && r.link !== "N/A" ? r.link : r.site + "|" + r.name];
     if (c) name.append(el("span", c.kind === "new" ? "New" : (c.kind === "down" ? "▼ ₹" : "▲ ₹") + c.by.toLocaleString("en-IN"), "tag " + c.kind));
     tr.append(el("td", r.site, "shop"), name, el("td", r.price_text || (r.price_inr ? "₹" + r.price_inr : ""), "price"), trend, link);

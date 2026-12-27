@@ -102,7 +102,7 @@ def save_csv(query, products):
     safe = "".join(c if c.isalnum() else "_" for c in query)[:30]
     path = DATA_DIR / f"agent_{safe}_{datetime.now():%Y%m%d_%H%M%S}.csv"
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=["site", "name", "price_text", "price_inr", "link"], extrasaction="ignore")
+        writer = csv.DictWriter(f, fieldnames=["site", "name", "price_text", "price_inr", "link", "image_url"], extrasaction="ignore")
         writer.writeheader()
         for p in products:
             row = dict(p)
@@ -152,12 +152,17 @@ def deliver(query, report, rows, key="", work=None):
     if rows:
         previous = previous_rows(query)  # read before the new file is written
         path = save_csv(query, rows)
-        summary = summarise(query, rows, previous, key)
-        path.with_suffix(".summary.txt").write_text(summary, encoding="utf-8")
-        work = {**(work or {}), "dashboard": summary.splitlines()}
+        work = dict(work or {})
+        if rows[0].get("price_inr"):  # price summary is for products, not news
+            summary = summarise(query, rows, previous, key)
+            path.with_suffix(".summary.txt").write_text(summary, encoding="utf-8")
+            work["dashboard"] = summary.splitlines()
+            report = f"{summary}\n\n{report}"
+            print(f"\n{summary}")
+        else:
+            work["dashboard"] = ["Listed the headlines (no price summary for news)"]
         path.with_suffix(".work.json").write_text(json.dumps(work), encoding="utf-8")
-        report = f"{summary}\n\n{report}"
-        print(f"\n{summary}\n\nSaved: {path}")
+        print(f"\nSaved: {path}")
     sent, failed = send_report(f"Tea Scraper: {query}", report)
     if sent:
         print(f"Sent by {', '.join(sent)}.")
