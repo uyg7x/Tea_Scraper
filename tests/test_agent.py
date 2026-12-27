@@ -3,7 +3,7 @@ import json
 
 from agent import Agent, build_report
 from ai.reviewer import Reviewer, remove_duplicates
-from ai.selector_agent import SelectorAgent, apply_selectors
+from ai.selector_agent import SelectorAgent, apply_selectors, shrink_html
 
 # A layout none of the built-in selectors know.
 CARD = '<div class="zz"><p class="t"><a href="/p/{n}">Assam Black Tea Pack {n}</a></p><b class="c">₹{n},299</b></div>'
@@ -72,3 +72,10 @@ def test_reviewer_can_only_remove():
 def test_struck_through_price_is_skipped():
     html = '<div class="zz"><p class="t">Assam Black Tea</p><del><b class="c">₹999</b></del></div>'
     assert apply_selectors(html, "https://x.test", json.loads(ANSWER)) == []
+
+
+def test_small_page_slice_keeps_the_products():
+    # One price in a filter bar far above the product list.
+    page = "<div>Under ₹500</div>" + "<p>menu</p>" * 3000 + PAGE
+    small = shrink_html(page, 2_000)
+    assert len(small) <= 2_000 and small.count("Assam Black Tea") == 3

@@ -1,22 +1,22 @@
 """Learns new CSS selectors when a shop changes its layout.
 
-Gemini only proposes selectors. Product names and prices are always read from
+The AI only proposes selectors. Product names and prices are always read from
 the page itself, and selectors are saved only if they work on that page.
 """
 import json
 import logging
 import re
+from bisect import bisect_left
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Comment
 
-from ai import gemini
-from core.config import DATA_DIR, GEMINI_API_KEY
+from ai import llm
+from core.config import AI_API_KEY, DATA_DIR
 
 logger = logging.getLogger(__name__)
 
 STORE = DATA_DIR / "learned_selectors.json"
-HTML_LIMIT = 60_000
 MIN_CARDS = 3
 STRUCK = ["del", "s", "strike"]
 PRICE_RE = re.compile(r"(?:₹|Rs\.?|INR|\$|£|€)\s*\d[\d,]*(?:\.\d+)?")
@@ -36,8 +36,8 @@ PAGE:
 """
 
 
-def shrink_html(html: str) -> str:
-    """Drop page chrome and noisy attributes, then start near the first price."""
+def shrink_html(html: str, limit: int = 60_000) -> str:
+    """Drop page chrome and noisy attributes, keep the part with the most prices."""
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["head", "script", "style", "svg", "noscript", "nav", "header", "footer"]):
         tag.decompose()
@@ -50,9 +50,13 @@ def shrink_html(html: str) -> str:
             if k in ("class", "id", "href") or k.startswith("data-")
         }
     text = re.sub(r"\s+", " ", str(soup))
-    first = PRICE_RE.search(text)
-    start = max(0, first.start() - 5_000) if first else 0
-    return text[start:start + HTML_LIMIT]
+    prices = [m.start() for m in PRICE_RE.finditer(text)]
+    if not prices:
+        return text[:limit]
+    lead = limit // 6  # room for the first card's title, which comes before its price
+    best = max(prices, key=lambda p: bisect_left(prices, p - lead + limit) - bisect_left(prices, p))
+    start = max(0, best - lead)
+    return text[start:start + limit]
 
 
 def apply_selectors(html: str, base_url: str, sel: dict) -> list[dict]:
@@ -92,9 +96,9 @@ def apply_selectors(html: str, base_url: str, sel: dict) -> list[dict]:
 
 class SelectorAgent:
     def __init__(self, api_key: str | None = None, store=STORE, ask=None):
-        self.api_key = GEMINI_API_KEY if api_key is None else api_key
+        self.api_key = AI_API_KEY if api_key is None else api_key
         self.store = store
-        self.ask = ask or (lambda prompt: gemini.generate(prompt, self.api_key))
+        self.ask = ask or (lambda prompt: llm.generate(prompt, self.api_key))
 
     def _load(self) -> dict:
         try:
@@ -110,7 +114,7 @@ class SelectorAgent:
         if not self.api_key:
             return []
         try:
-            raw = self.ask(PROMPT.format(query=query, html=shrink_html(html)))
+            raw = self.ask(PROMPT.format(query=query, html=shrink_html(html, llm.html_limit(self.api_key))))
             sel = json.loads(re.search(r"\{.*\}", raw, re.DOTALL).group())
         except Exception as e:
             logger.warning(f"[{site_key}] repair failed: {e}")

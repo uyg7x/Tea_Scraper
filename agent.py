@@ -16,10 +16,10 @@ from dotenv import load_dotenv, set_key
 
 load_dotenv()  # must run before core.config reads the environment
 
-from ai import gemini
+from ai import llm
 from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
-from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, GEMINI_API_KEY, SITES_CONFIG
+from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, AI_API_KEY, SITES_CONFIG
 from core.validators import DataValidator
 from utils.browser import fetch_page
 from utils.notify import send_report
@@ -112,31 +112,32 @@ async def run(query, site_keys, agent):
 
 
 def key_works(key):
-    """False only when Google rejects the key itself."""
+    """False only when the provider rejects the key itself."""
     try:
-        gemini.generate("Reply with OK", key)
+        llm.generate("Reply with OK", key)
     except requests.HTTPError as e:
-        if e.response.status_code in (400, 401, 403):
+        rejected = (401, 403) if llm.is_groq(key) else (400, 401, 403)
+        if e.response.status_code in rejected:
             return False
-        print(f"Gemini returned {e.response.status_code}; continuing.")
+        print(f"The AI service returned {e.response.status_code}; continuing.")
     except requests.RequestException:
-        print("Could not reach Gemini to check the key; continuing.")
+        print("Could not reach the AI service to check the key; continuing.")
     return True
 
 
 def get_api_key():
-    key = GEMINI_API_KEY.strip()
+    key = AI_API_KEY
     if key and key_works(key):
         return key
     if key:
-        print("The saved Gemini key was rejected.")
+        print("The saved API key was rejected.")
     for _ in range(3):
-        key = getpass.getpass("Paste your Gemini API key (hidden): ").strip()
+        key = getpass.getpass("Paste your Groq or Gemini API key (hidden): ").strip()
         if key and key_works(key):
             if input("Save it in .env for next time? [y/N]: ").strip().lower() == "y":
                 path = BASE_DIR / ".env"
                 path.touch(mode=0o600, exist_ok=True)
-                set_key(str(path), "GEMINI_API_KEY", key)
+                set_key(str(path), "GROQ_API_KEY" if llm.is_groq(key) else "GEMINI_API_KEY", key)
             return key
         print("That key did not work.")
     sys.exit("No working API key. Stopping.")
@@ -173,9 +174,9 @@ def main():
     if interactive:
         key = get_api_key()
     else:  # scheduled run: nobody to ask
-        key = GEMINI_API_KEY
+        key = AI_API_KEY
         if not key or not args.query:
-            sys.exit("Give a search term and set GEMINI_API_KEY in .env.")
+            sys.exit("Give a search term and set GROQ_API_KEY or GEMINI_API_KEY in .env.")
     query = args.query or ask_query()
     sites = args.sites or (ask_sites() if interactive else list(SITES_CONFIG))
     agent = Agent(fetch_page, SelectorAgent(api_key=key), Reviewer(api_key=key))

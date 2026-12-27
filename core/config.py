@@ -8,7 +8,9 @@ DATA_DIR.mkdir(exist_ok=True)
 # Fixed rates, used only for sorting and the "about Rs" figure.
 CURRENCY_TO_INR = {"INR": 1.0, "USD": 88.0}
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+# Either key works. Groq is used if both are set.
+AI_API_KEY = (os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 

@@ -4,7 +4,7 @@ import logging
 import re
 from urllib.parse import parse_qs, urlparse
 
-from ai import gemini
+from ai import llm
 from utils.url_utils import normalize_url
 
 logger = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ def remove_duplicates(products: list[dict]) -> list[dict]:
 
 class Reviewer:
     def __init__(self, api_key: str = "", ask=None):
-        self.ask = ask or ((lambda prompt: gemini.generate(prompt, api_key)) if api_key else None)
+        self.ask = ask or ((lambda prompt: llm.generate(prompt, api_key)) if api_key else None)
 
     def review(self, products: list[dict], query: str) -> tuple[list[dict], str]:
         unique = remove_duplicates(products)
