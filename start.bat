@@ -1,5 +1,5 @@
 @echo off
-rem Double-click this file to open Tea Scraper.
+rem Double-click this file to open PJY Org.
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo The .venv folder is missing. Follow the Setup steps in README.md first.

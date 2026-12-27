@@ -88,7 +88,7 @@ class Agent:
 
 
 def build_report(query, results):
-    lines = [f"Tea Scraper: {query} ({datetime.now():%d %b %Y %H:%M})"]
+    lines = [f"PJY Org: {query} ({datetime.now():%d %b %Y %H:%M})"]
     for site_key, (products, status) in results.items():
         name = SITES_CONFIG.get(site_key, {}).get("name", "Web search")
         if not products:
@@ -146,7 +146,7 @@ def find_missing(query, results, finder, fetch):
 
 
 def news_report(query, items):
-    lines = [f"Tea Scraper: {query} ({datetime.now():%d %b %Y %H:%M}), {len(items)} headlines"]
+    lines = [f"PJY Org: {query} ({datetime.now():%d %b %Y %H:%M}), {len(items)} headlines"]
     for item in items[:TOP_NEWS]:
         lines.append(f"- {item['name']} ({item['site']}, {item['price_text']})")
         lines.append(f"  {item['link']}")
@@ -182,7 +182,7 @@ def deliver(query, report, rows, key="", work=None, kind="shop"):
             work["dashboard"] = [f"Listed {len(rows)} results"]
         path.with_suffix(".work.json").write_text(json.dumps(work), encoding="utf-8")
         print(f"\nSaved: {path}")
-    sent, failed = send_report(f"Tea Scraper: {query}", report)
+    sent, failed = send_report(f"PJY Org: {query}", report)
     if sent:
         print(f"Sent by {', '.join(sent)}.")
     if failed:
@@ -193,7 +193,7 @@ def deliver(query, report, rows, key="", work=None, kind="shop"):
 
 
 def directory_report(query, rows, status):
-    lines = [f"Tea Scraper: {query} ({datetime.now():%d %b %Y %H:%M}), {status}"]
+    lines = [f"PJY Org: {query} ({datetime.now():%d %b %Y %H:%M}), {status}"]
     for row in rows:
         lines.append(f"- {row['name'][:90]} [{row['check']}]")
         details = (row.get(k) for k in ("company", "phone", "email", "address", "salary"))
@@ -252,7 +252,7 @@ def ask_query():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Tea Scraper AI agent")
+    parser = argparse.ArgumentParser(description="PJY Org AI agent")
     parser.add_argument("query", nargs="?", help="product to search for (asked if left out)")
     parser.add_argument("--kind", choices=list(PREFIX), default="shop")
     parser.add_argument("--sites", nargs="+", choices=list(SITES_CONFIG))

@@ -15,17 +15,17 @@ def plain(text: str) -> str:
     return text.encode("cp1252", "replace").decode("cp1252")
 
 
-# Pixel art: a tea cup with steam, then the word TEA.
+# Pixel art: a tea cup with steam, then the letters PJY.
 CUP = ["..#..#....", "...#..#...", "..#..#....", "..........",
        "########..", "########.#", "########.#", "########..", ".######...", "##########"]
-WORD = ["##### ##### .###.", "..#.. #.... #...#", "..#.. ####. #####", "..#.. #.... #...#", "..#.. ##### #...#"]
+WORD = ["####. ..### #...#", "#...# ...#. .#.#.", "####. ...#. ..#..", "#.... #..#. ..#..", "#.... .##.. ..#.."]
 
 
 def watermark(canvas, doc):
-    """A faint pixel 'TEA' mark behind the text of every page."""
+    """A faint pixel 'PJY' mark behind the text of every page."""
     width, height = doc.pagesize
     canvas.saveState()
-    canvas.setFillColor(colors.HexColor("#1f6f4a"))
+    canvas.setFillColor(colors.HexColor("#1769b5"))
     canvas.setFillAlpha(0.14)
     for art, size, top in ((CUP, 22, height / 2 + 190), (WORD, 20, height / 2 - 60)):
         left = (width - len(art[0]) * size) / 2
@@ -50,7 +50,7 @@ def build_pdf(title: str, rows: list[dict], kind: str = "shop") -> bytes:
                  "news" if news else kind, ["Shop", "Product", "Price", "Source"])]
     for row in rows:
         link = row.get("link") or ""
-        source = (f'<link href={quoteattr(link)} color="#1f6f4a"><u>Open</u></link>'
+        source = (f'<link href={quoteattr(link)} color="#1769b5"><u>Open</u></link>'
                   if link.startswith(("http://", "https://")) else "No link")
         join = partial(cell_text, row)
         if kind == "business":
@@ -63,8 +63,8 @@ def build_pdf(title: str, rows: list[dict], kind: str = "shop") -> bytes:
     widths = {"business": [130, 170, 170, 50], "jobs": [170, 180, 120, 50]}.get(kind, [80, 310, 80, 50])
     table = Table(data, colWidths=widths, repeatRows=1)
     table.setStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#d5d3cb")),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eceae3")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#c3dcf3")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e0f0ff")),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
     ])

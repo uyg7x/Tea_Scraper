@@ -186,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
         except ImportError:
             return self.reply(500, b"Run: pip install -r requirements.txt", "text/plain")
         entry = next(f for f in list_files() if f["file"] == name)
-        body = build_pdf(f"Tea Scraper: {entry['search']} ({entry['when']})", rows, entry["kind"])
+        body = build_pdf(f"PJY Org: {entry['search']} ({entry['when']})", rows, entry["kind"])
         # HTTP headers must be plain ASCII, so other letters are replaced in the file name.
         pdf_name = "".join(c if c.isascii() else "_" for c in Path(name).stem) + ".pdf"
         how = "attachment" if query.get("download") else "inline"
