@@ -1,4 +1,5 @@
 """One function to ask an AI model: Groq keys start with gsk_, others are Gemini."""
+import json
 import time
 
 import requests
@@ -49,3 +50,20 @@ def generate(prompt: str, api_key: str) -> str:
     if not candidates:
         return ""
     return "".join(p.get("text", "") for p in candidates[0].get("content", {}).get("parts", []))
+
+
+def web_search(prompt: str, api_key: str) -> str:
+    """Ask with the provider's own web search. Returns all the text, links included."""
+    if is_groq(api_key):
+        data = _post(GROQ_URL, {"Authorization": f"Bearer {api_key}"}, {
+            "model": GROQ_MODEL, "messages": [{"role": "user", "content": prompt}],
+            "tools": [{"type": "browser_search"}], "tool_choice": "required",
+            "max_completion_tokens": 2048, "reasoning_effort": "low"})
+        message = data["choices"][0]["message"]
+    else:
+        data = _post(GEMINI_URL.format(model=GEMINI_MODEL), {"x-goog-api-key": api_key},
+                     {"contents": [{"parts": [{"text": prompt}]}], "tools": [{"google_search": {}}]})
+        message = (data.get("candidates") or [{}])[0]
+    # The answer comes first, then whatever the search itself returned.
+    answer = str(message.get("content") or "")
+    return answer + "\n" + json.dumps(message, ensure_ascii=False)

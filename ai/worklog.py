@@ -10,7 +10,9 @@ def shop_work(results: dict, names: dict) -> dict:
             reviewer.append(f"{names[site]}: {review or 'checked'}")
         else:
             scraper.append(f"{names[site]}: failed, {status}")
-    return {"scraper": scraper, "reviewer": reviewer}
+    web = results.get("web")
+    finder = [f"{len(web[0])} products: {web[1].partition('; ')[0]}"] if web else ["Not needed, the shops had results"]
+    return {"finder": finder, "scraper": scraper, "reviewer": reviewer}
 
 
 def news_work(items: list) -> dict:

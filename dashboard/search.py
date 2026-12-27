@@ -38,7 +38,7 @@ def save_key(key: str) -> None:
 
 def status() -> dict:
     with LOCK:
-        return {**state, "lines": list(state["lines"])[-8:], "has_key": has_key()}
+        return {**state, "lines": list(state["lines"])[-60:], "has_key": has_key()}
 
 
 def start(query: str, command: list[str] | None = None) -> None:

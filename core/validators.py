@@ -3,7 +3,8 @@ import re
 from difflib import SequenceMatcher
 
 from .config import VALIDATION_RULES 
-from .schemas import ProductSchema    
+from .schemas import ProductSchema
+from .words import same_words    
 
 logger = logging.getLogger(__name__)
 
@@ -180,8 +181,8 @@ class RelevanceScorer:
         score = 0
         reasons: list[str] = []
 
-        product_lower = (product_name or "").lower()
-        search_lower = (search_term or "").lower()
+        product_lower = same_words(product_name)
+        search_lower = same_words(search_term)
         search_words = [w for w in search_lower.split() if len(w) >= 2]
 
         if search_lower and search_lower in product_lower:

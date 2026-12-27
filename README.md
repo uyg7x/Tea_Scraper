@@ -30,10 +30,11 @@ If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` 
 
 After setup, double-click `start.bat`. Type what you want in the search box and press **Search**. The first time, paste your API key in the box that appears.
 
-## The four agents
+## The five agents
 
 | Agent | Job | Skill file |
 |---|---|---|
+| Finder | If shops have under 3 results, searches the web for the product's own site | `skills/finder.md` |
 | Scraper | Finds products on each shop's page | `skills/scraper.md` |
 | Reviewer | Removes duplicates and wrong items | `skills/reviewer.md` |
 | Dashboard | Marks new and changed prices, writes a short summary | `skills/dashboard.md` |

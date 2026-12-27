@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlparse
 
 from ai import llm
 from ai.skills import load_skill
+from core.words import same_words
 from utils.url_utils import clean_link, normalize_url
 
 logger = logging.getLogger(__name__)
@@ -57,8 +58,8 @@ def matches_query(product: dict, query: str) -> bool:
     """
     link = product.get("link", "")
     path = urlparse(link).path if link != "N/A" else ""
-    text = f"{product['name']} {path}".lower()
-    return all(word.rstrip("s") in text for word in re.findall(r"\w+", query.lower()))
+    text = same_words(f"{product['name']} {path}")
+    return all(word.rstrip("s") in text for word in re.findall(r"\w+", same_words(query)))
 
 
 class Reviewer:
