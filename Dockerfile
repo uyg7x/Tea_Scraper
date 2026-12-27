@@ -42,4 +42,4 @@ RUN mkdir -p /app/data
 EXPOSE 8501
 
 # Default: run the Streamlit dashboard
-CMD ["streamlit", "run", "dashboard.py", "--server.port=8501", "--server.address=0.0.0.0"]
+CMD ["streamlit", "run", "dashboard/dashboard.py", "--server.port=8501", "--server.address=0.0.0.0"]

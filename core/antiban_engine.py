@@ -62,7 +62,6 @@ class AntiBanEngine:
                 headers=headers,
                 proxies={"https": proxy, "http": proxy} if proxy else None,
                 timeout=30,
-                verify=False,
             ) as client:
                 resp = await client.get(url)
                 if resp.status_code in (403, 429, 503):

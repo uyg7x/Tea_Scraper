@@ -55,7 +55,6 @@ EMAIL_CONFIG = {
     "password": "",
     "recipient": "",
 }
-SCHEDULE_TIME = "09:00"
 
 CURRENCY_TO_INR = {"INR": 1.0, "USD": 88.0, "GBP": 112.0}
 
@@ -273,7 +272,7 @@ VALIDATION_RULES = {
 }
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = "gemini-1.5-flash-latest"
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 LLM_HTML_MAX_CHARS = 20000
 
 COE_AI_CONFIG = {

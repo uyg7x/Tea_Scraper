@@ -20,6 +20,10 @@ if sys.platform.startswith("win"):
 warnings.filterwarnings("ignore", category=ResourceWarning)
 sys.unraisablehook = lambda exc: None
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from core.config import (
     AI_BACKENDS_AVAILABLE,
     COE_AI_CONFIG,

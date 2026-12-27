@@ -2,6 +2,7 @@ import json
 import logging
 import re
 
+from ai import gemini
 from core.config import GEMINI_API_KEY, GEMINI_MODEL, LLM_HTML_MAX_CHARS
 
 logger = logging.getLogger(__name__)
@@ -28,10 +29,6 @@ HTML (may be truncated):
         self.runtime_enabled = True
         self.api_key = api_key if api_key is not None else GEMINI_API_KEY
         self.model_name = model if model is not None else GEMINI_MODEL
-        self.model = None
-
-        if self.api_key:
-            self._configure()
 
     def heal(self, html: str, search_term: str) -> list[dict]:
         
@@ -47,18 +44,12 @@ HTML (may be truncated):
         if not html or not html.strip():
             return []
 
-        if self.model is None:
-            self._configure()
-            if self.model is None:
-                return []
-
         try:
             trimmed = self._trim_html(html)
             prompt = self._PROMPT_TEMPLATE.format(
                 search_term=search_term or "", html=trimmed
             )
-            response = self.model.generate_content(prompt)
-            raw_text = self._extract_text(response)
+            raw_text = gemini.generate(prompt, self.api_key, self.model_name)
             products = self._parse_products(raw_text)
             logger.info(f"LLMHealer: Gemini returned {len(products)} product(s)")
             return products
@@ -68,19 +59,6 @@ HTML (may be truncated):
 
 
     
-    def _configure(self) -> None:
-        try:
-            import google.generativeai as genai
-            genai.configure(api_key=self.api_key)
-            self.model = genai.GenerativeModel(self.model_name)
-            logger.info(f"LLMHealer: configured model '{self.model_name}'")
-        except ImportError:
-            logger.error("LLMHealer: google-generativeai not installed")
-            self.model = None
-        except Exception as e:
-            logger.error(f"LLMHealer: configure failed: {e}")
-            self.model = None
-
     def _trim_html(self, html: str) -> str:
         cleaned = re.sub(
             r"<script\b[^>]*>.*?</script>", "", html, flags=re.I | re.S
@@ -93,22 +71,6 @@ HTML (may be truncated):
         if len(cleaned) > LLM_HTML_MAX_CHARS:
             cleaned = cleaned[:LLM_HTML_MAX_CHARS] + "\n... [truncated]"
         return cleaned
-
-    def _extract_text(self, response) -> str:
-        try:
-            if hasattr(response, "text") and response.text:
-                return response.text
-        except Exception:
-            pass
-        try:
-            candidates = getattr(response, "candidates", None) or []
-            if candidates:
-                parts = candidates[0].content.parts
-                if parts and hasattr(parts[0], "text"):
-                    return parts[0].text
-        except Exception:
-            pass
-        return str(response)
 
     def _parse_products(self, raw: str) -> list[dict]:
         if not raw:

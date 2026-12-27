@@ -312,6 +312,19 @@ Below are real outputs captured by testers running different product searches ac
 
 ---
 
+##  AI Agent
+
+`agent.py` searches the shops without prompts, repairs its CSS selectors with Gemini when a layout changes, and sends the results.
+
+```bash
+cp .env.example .env      # add your Gemini key and Telegram or email settings
+python agent.py "assam tea" --sites amazon flipkart
+```
+
+Learned selectors are saved in `data/learned_selectors.json`. A site that returns a bot check instead of results is reported as failed. The agent reads the first results page only. Check each shop's terms before running it regularly.
+
+---
+
 ##  Requirements
 
 - **Operating System:** Windows 10/11, macOS (Intel & Apple Silicon M1–M4), or Linux (Ubuntu/Debian/Fedora/Arch)
@@ -324,28 +337,15 @@ Below are real outputs captured by testers running different product searches ac
 ##  Project Structure
 
 ```text
-Self-Healing-Web-Scraper/
-├── main.py                  # Interactive CLI entry point & orchestration workflow
-├── scraper_engine.py        # Core hybrid fetching & multi-site scraping coordinator
-├── self_healing.py          # 6-Tier extraction cascade & selector memory healing logic
-├── antiban_engine.py        # Anti-bot detection, header rotation & Camoufox stealth manager
-├── stealth_fetcher.py       # Fast-path curl_cffi (JA3/JA4 TLS) + heavy-path fallback fetcher
-├── cdp_scraper.py           # Chrome DevTools Protocol (CDP) real-browser attachment engine
-├── warm_amazon.py           # One-click cookie warming utility for undetectable Amazon sessions
-├── session_manager.py       # Persistent session state & cookie lifecycle management
-├── proxy_manager.py         # Seamless proxy rotation & ban recovery handler
-├── llm_healer.py            # Tier 6 Google Gemini AI semantic HTML extraction healer
-├── qwen_fallback.py         # Tier 6 CoE Qwen AI secondary semantic fallback extractor
-├── validators.py            # Relevance scorer (0-100) & UI/Accessory garbage filter
-├── schemas.py               # Strict Pydantic data models for clean output guarantees
-├── database.py              # SQLite ORM / historical price persistence layer
-├── dashboard.py             # Streamlit + Plotly interactive analytics web app
-├── scheduler.py             # Automated background job scheduling for continuous tracking
-├── alerts.py                # Price-drop notification & alert trigger system
-├── config.py                # Centralized site configurations, selectors & environment settings
-├── requirements.txt         # Pinned Python package dependencies
-├── Dockerfile               # Production container definition
-└── docker-compose.yml       # One-command multi-service container orchestration
+Tea_Scraper/
+├── agent.py        # AI agent: search, repair selectors, send results
+├── main.py         # Interactive CLI
+├── ai/             # Gemini client, selector repair, AI fallbacks
+├── core/           # Fetching, extraction, validation, database, config
+├── utils/          # Pagination, notifications, profiles
+├── tools/          # Profile refresh and site diagnosis
+├── dashboard/      # Streamlit app and optional C viewer
+└── tests/
 ```
 
 ---
@@ -430,13 +430,13 @@ playwright install --with-deps
 
 ```bash
 # STEP 1: Warm up your Amazon cookies once (browse for 15 seconds in the window that opens, then close)
-python warm_amazon.py
+python tools/refresh_all.py amazon
 
 # STEP 2: Run the interactive Self-Healing Web Scraper!
 python main.py
 
 # STEP 3: Open the interactive visual dashboard in your browser
-streamlit run dashboard.py
+streamlit run dashboard/dashboard.py
 \\ 
 # Table Format and fast Loading and sorting alv
 gcc -O2 -Wall dashboard\dashboard.c -o dashboard\dashboard.exe -lws2_32
@@ -453,7 +453,7 @@ gcc -O2 -Wall dashboard\dashboard.c -o dashboard\dashboard.exe -lws2_32
 | **1** | `error: Microsoft Visual C++ 14.0 is required` or `Failed building wheel for zstandard / pyyaml / curl_cffi` | You are running Python 3.14/3.15 where pre-compiled binary wheels don't exist yet. | Install **Python 3.12** from [python.org](https://www.python.org/downloads/), recreate your venv with `py -3.12 -m venv .venv312`, and run `pip install -r requirements.txt`. |
 | **2** | `FileNotFoundError: Camoufox binary not found` or browser fails to launch | The one-time custom stealth Firefox binary hasn't been downloaded yet. | Run `python -m camoufox fetch` inside your activated virtual environment. |
 | **3** | Windows PowerShell says: `cannot be loaded because running scripts is disabled on this system` | Windows PowerShell blocks virtual environment activation scripts by default. | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` in PowerShell, then re-run `.\.venv312\Scripts\activate`. |
-| **4** | Amazon returns `0 products` or shows a CAPTCHA puzzle page | Your `data/sessions/amazon_cookies.json` file is missing or expired. | Run `python warm_amazon.py`, browse 1–2 items manually in the window that opens, and close it to save fresh warm cookies. |
+| **4** | Amazon returns `0 products` or shows a CAPTCHA puzzle page | Your `data/sessions/amazon_cookies.json` file is missing or expired. | Run `python tools/refresh_all.py amazon`, browse 1–2 items manually in the window that opens, and close it to save fresh warm cookies. |
 | **5** | Still blocked by strict network firewall / ISP IP rate-limit | Your IP address has been temporarily rate-limited by the target site. | Launch Chrome with `--remote-debugging-port=9222` so `cdp_scraper.py` uses your live browser, OR configure proxies in `proxy_manager.py`. |
 | **6** | `ModuleNotFoundError: No module named 'curl_cffi'` (or `streamlit`, `pydantic`) | You ran `python main.py` outside of your virtual environment. | Activate your virtual environment first (`.\.venv312\Scripts\activate` on Windows or `source .venv312/bin/activate` on Mac/Linux). |
 | **7** | Linux Error: `libgtk-3.so.0: cannot open shared object file` | Missing Linux GUI shared libraries required by headless browsers. | Run `playwright install-deps` or `sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libx11-xcb1 libasound2`. |

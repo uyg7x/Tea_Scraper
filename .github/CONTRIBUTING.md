@@ -81,7 +81,7 @@ This scraper does not use fresh browsers for every request, as that triggers ins
 Before you can scrape Amazon, eBay, Newegg, etc., you must "warm up" their profiles by logging in manually once.
 
 ```bash
-python tools/warm_site.py all
+python tools/refresh_all.py
 ```
 * A Camoufox browser will open for each site.
 * Log in normally (if required), solve any CAPTCHAs, and browse for 30 seconds.
