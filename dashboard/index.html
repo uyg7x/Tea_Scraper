@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tea Scraper Dashboard</title>
+<title>PJY Org Dashboard</title>
 <style>
-:root{--bg:#f6f5f1;--card:#fff;--text:#1f2421;--muted:#6b736e;--line:#e4e2da;--accent:#1f6f4a;--on:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#131614;--card:#1c201e;--text:#e8ebe9;--muted:#98a19c;--line:#2c322f;--accent:#5cc492;--on:#0d1a13}}
+:root{--bg:#eef7ff;--card:#fff;--text:#14304d;--muted:#547291;--line:#cfe3f7;--accent:#1769b5;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#172331;--text:#e6f1fc;--muted:#93a9c0;--line:#263a50;--accent:#6fbcff;--on:#06213a}}
 *{box-sizing:border-box;margin:0}
 body{font:15px/1.45 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
-header{padding:18px 24px;margin-bottom:18px;font-size:22px;font-weight:700;background:linear-gradient(120deg,#1f6f4a,#12452f);color:#fff}
+header{padding:18px 24px;margin-bottom:18px;font-size:22px;font-weight:700;background:linear-gradient(120deg,#1565b0,#1e86d8);color:#fff}
 header small{display:block;font-size:13px;font-weight:400;opacity:.85}
 .summary{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px;margin-bottom:12px;white-space:pre-line}
 .summary[hidden]{display:none}
 .tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor}
-.tag.down{color:var(--accent)}.tag.up{color:#c4532f}.tag.new{color:#3a78c2}
+.tag.down{color:var(--accent)}.tag.up{color:#c4532f}.tag.new{color:#7b6ad6}
 tbody tr:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .remind{margin-top:22px}
 .remind form{display:grid;gap:6px;margin-bottom:8px}
@@ -83,7 +83,7 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
 </style>
 </head>
 <body>
-<header>Tea Scraper<small>Your shop and news results, with what changed</small></header>
+<header>PJY Org<small>Your shop and news results, with what changed</small></header>
 <nav class="tabs" id="tabs" role="tablist">
   <button role="tab" data-kind="shop">Shopping</button>
   <button role="tab" data-kind="news">News</button>
@@ -147,7 +147,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
 let rows = [], current = null, changes = {}, shopHistory = {}, picked = null;
 
-const COLORS = ["#2e9e6b", "#3a78c2", "#d9772b", "#a259c4", "#c4475a", "#2b9aa8", "#8a8f2a", "#7b6ad6", "#b0663a", "#5f7480"];
+const COLORS = ["#1e86d8", "#2e9e6b", "#d9772b", "#a259c4", "#c4475a", "#2b9aa8", "#8a8f2a", "#7b6ad6", "#b0663a", "#5f7480"];
 const rupees = v => "₹" + Math.round(v).toLocaleString("en-IN");
 const svg = (tag, attrs = {}, text) => {
   const e = document.createElementNS("http://www.w3.org/2000/svg", tag);

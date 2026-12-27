@@ -16,7 +16,7 @@ def script(python: str, folder: str) -> str:
     return ("@echo off\n"
             '"%SystemRoot%\\System32\\chcp.com" 65001 >nul\n'
             f'cd /d "{folder}"\n'
-            f'start "Tea Scraper" /min "{python}" -m dashboard.app\n')
+            f'start "PJY Org" /min "{python}" -m dashboard.app\n')
 
 
 def startup_folder() -> Path:

@@ -1,6 +1,4 @@
-<img src="assets/logo.png" width="150" alt="Tea Scraper logo">
-
-# Tea Scraper
+# PJY Org
 
 An AI agent that searches online shops and sends you the products and prices.
 

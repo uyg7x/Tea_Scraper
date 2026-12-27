@@ -21,7 +21,7 @@ def test_only_result_files_can_be_read(tmp_path, monkeypatch):
 
 def test_pdf_has_the_product_and_its_link():
     reader = pytest.importorskip("pypdf").PdfReader
-    pdf = build_pdf("Tea Scraper: assam tea", [
+    pdf = build_pdf("PJY Org: assam tea", [
         {"site": "Flipkart", "name": "Assam <Gold> Tea", "price_text": "₹100",
          "link": "https://x.test/p?a=1&b=2"}])
     page = reader(BytesIO(pdf)).pages[0]
