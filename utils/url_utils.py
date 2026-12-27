@@ -23,8 +23,7 @@ def normalize_url(url: str) -> str:
 
     p = urlparse(url)
     host = p.netloc.lower()
-    if host.startswith("www."):
-        host = host[4:]
+    host = host.removeprefix("www.")
 
     query = [(k, v) for k, v in parse_qsl(p.query) if k.lower() not in TRACKING_PARAMS]
     query.sort()
