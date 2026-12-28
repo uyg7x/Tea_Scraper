@@ -59,6 +59,12 @@ def build_pdf(title: str, rows: list[dict], kind: str = "shop") -> bytes:
             cells = [join("name", "check"), join("company", "address"), join("salary", "posted")]
         else:
             cells = [join("site"), join("name"), join("price_text")]
+        extra = ["New since last search"] if row.get("new") else []
+        if row.get("collected"):
+            extra.append(f"Collected {row['collected'][:10]}")
+        if extra:
+            first = 1 if news else 0
+            cells[first] += f'<br/><font size="7" color="#4a6c8c">{escape(" | ".join(extra))}</font>'
         data.append([Paragraph(c, small) for c in [*cells, source]])
     widths = {"business": [130, 170, 170, 50], "jobs": [170, 180, 120, 50]}.get(kind, [80, 310, 80, 50])
     table = Table(data, colWidths=widths, repeatRows=1)

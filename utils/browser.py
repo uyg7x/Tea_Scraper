@@ -1,8 +1,11 @@
 """Open a shop page in a real browser and return its HTML."""
+import asyncio
 import logging
 import warnings
 
+from core import robots, runlog
 from utils.profile_manager import has_profile, profile_path
+from utils.url_utils import is_challenge_html
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +15,20 @@ warnings.filterwarnings("ignore", message="Canvas and WebGL")
 
 
 async def fetch_page(url: str, site_key: str) -> str | None:
+    """Open one page, if the website allows it, and write down how it went."""
+    if not await asyncio.to_thread(robots.allowed, url):
+        runlog.note(url, "not allowed")
+        raise robots.NotAllowed("robots.txt of this site does not allow this page")
+    try:
+        html = await _open(url, site_key)
+    except Exception:
+        runlog.note(url, "failed")
+        raise
+    runlog.note(url, "read" if html and not is_challenge_html(html) else "failed")
+    return html
+
+
+async def _open(url: str, site_key: str) -> str | None:
     from camoufox.async_api import AsyncCamoufox
 
     options = {"headless": True, "humanize": True, "geoip": True}

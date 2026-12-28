@@ -264,6 +264,8 @@ function nameCell(r) {
   cell.append(r.name ?? "");
   const c = changes[r.link && r.link !== "N/A" ? r.link : r.site + "|" + r.name];
   if (c) cell.append(el("span", c.kind === "new" ? "New" : (c.kind === "down" ? "▼ ₹" : "▲ ₹") + c.by.toLocaleString("en-IN"), "tag " + c.kind));
+  if (r.new && c?.kind !== "new") cell.append(el("span", "New", "tag new"));
+  if (r.collected) cell.append(el("div", "Collected " + r.collected, "note"));
   return cell;
 }
 
