@@ -98,6 +98,16 @@ def agent_work(name: str) -> list[dict] | None:
             for k, title in titles.items()]
 
 
+def delete_file(name: str) -> bool:
+    """Remove one saved search and its notes. Only listed result files."""
+    if name not in {f["file"] for f in list_files()}:
+        return False
+    path = DATA_DIR / name
+    for extra in (path, path.with_suffix(".summary.txt"), path.with_suffix(".work.json")):
+        extra.unlink(missing_ok=True)
+    return True
+
+
 def already_running(address: str) -> bool:
     try:
         with urlopen(f"{address}/api/files", timeout=2) as resp:
@@ -142,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/reminders":
             return self.reply(200, json.dumps(reminder_agent.load()).encode(), "application/json")
         if url.path == "/api/search":
-            return self.reply(200, json.dumps(search.status()).encode(), "application/json")
+            return self.reply(200, json.dumps(search.status(parse_qs(url.query).get("kind", ["shop"])[0])).encode(), "application/json")
         if url.path == "/pdf":
             return self.send_pdf(parse_qs(url.query))
         return self.reply(404, b"Not found", "text/plain")
@@ -165,8 +175,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/reminders/remove":
                 result = {"removed": reminder_agent.remove(str(data["id"]))}
             elif self.path == "/api/search":
-                search.start(str(data["query"]), str(data.get("kind", "shop")))
-                result = search.status()
+                kind = str(data.get("kind", "shop"))
+                search.start(str(data["query"]), kind)
+                result = search.status(kind)
+            elif self.path == "/api/files/delete":
+                result = {"removed": delete_file(str(data["file"]))}
             elif self.path == "/api/key":
                 search.save_key(str(data["key"]))
                 result = {"saved": True}

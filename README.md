@@ -75,6 +75,11 @@ Pick the tab in the dashboard and search. Details are read from each organisatio
 - Writes a run report: pages read, failed and skipped.
 - Marks rows that the last run of the same search did not have as "New".
 - Puts the date collected on every row and in the PDF.
+- Schools and businesses: reads up to 3 contact and about pages on each website.
+- Jobs: opens up to 5 job pages from a careers list, and leaves out jobs marked as outside India.
+- Shops: opens the 3 cheapest products' own pages to confirm the price.
+- Doubtful results are marked "Check by hand". Checks lower mistakes; they cannot remove all.
+- Each dashboard tab has its own search, and a saved search can be deleted.
 
 ## News
 

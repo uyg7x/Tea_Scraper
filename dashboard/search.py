@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / ".env"
 LOCK = threading.Lock()
 TIME_LIMIT = 3600
-state = {"running": False, "query": "", "lines": deque(maxlen=200), "found": False}
+# One search per tab, so a slow search in one tab never blocks another.
+states = {kind: {"running": False, "query": "", "lines": deque(maxlen=200), "found": False}
+          for kind in ("shop", "news", "business", "jobs")}
 
 
 def has_key() -> bool:
@@ -36,7 +38,8 @@ def save_key(key: str) -> None:
             os.environ[name] = value
 
 
-def status() -> dict:
+def status(kind: str = "shop") -> dict:
+    state = states.get(kind, states["shop"])
     with LOCK:
         return {**state, "lines": list(state["lines"])[-60:], "has_key": has_key()}
 
@@ -52,15 +55,16 @@ def start(query: str, kind: str = "shop", command: list[str] | None = None) -> N
     news = kind in ("shop", "news") and is_news(query)
     if not news and not has_key():
         raise ValueError("Add your Groq or Gemini API key first.")
+    state = states[kind]
     with LOCK:
         if state["running"]:
-            raise ValueError("A search is already running.")
+            raise ValueError("A search is already running in this tab.")
         state.update(running=True, query=query, found=False)
         state["lines"].clear()
-    threading.Thread(target=_run, args=(query, "shop" if kind == "news" else kind, command), daemon=True).start()
+    threading.Thread(target=_run, args=(state, query, "shop" if kind == "news" else kind, command), daemon=True).start()
 
 
-def _run(query: str, kind: str, command: list[str] | None) -> None:
+def _run(state: dict, query: str, kind: str, command: list[str] | None) -> None:
     # No shell, and "--" so a search can never be read as an option.
     command = command or [sys.executable, str(ROOT / "agent.py"), "--kind", kind, "--", query]
     try:
