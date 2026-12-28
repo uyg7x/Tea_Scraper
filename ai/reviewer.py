@@ -5,6 +5,7 @@ import re
 from urllib.parse import parse_qs, urlparse
 
 from ai import llm
+from ai.finder_agent import read_product
 from ai.skills import load_skill
 from core.words import same_words
 from utils.url_utils import clean_link, normalize_url
@@ -87,3 +88,22 @@ class Reviewer:
             return unique, note + ", AI review rejected everything so check these by hand"
         kept = [p for n, p in enumerate(unique, 1) if n not in drop]
         return kept, note + f", {len(drop)} more removed by AI review"
+
+
+async def confirm_prices(rows: list[dict], fetch, site_key: str, limit: int = 3) -> None:
+    """Open the cheapest products' own pages and compare the price shown there."""
+    for row in sorted(rows, key=lambda r: r.get("price_float") or 0)[:limit]:
+        link = str(row.get("link", ""))
+        if not link.startswith("https://"):
+            continue
+        try:
+            html = await fetch(link, site_key)
+            product = read_product(html, link) if html else None
+        except Exception as e:  # not confirmed is not the same as wrong
+            logger.warning(f"[{site_key}] product page not read: {type(e).__name__}")
+            continue
+        if not product or not row.get("price_float"):
+            continue
+        same = abs(product["price_float"] - row["price_float"]) <= row["price_float"] * 0.02
+        row["page_note"] = ("Price confirmed on the product page" if same
+                            else f"Product page shows {product['price_text']}")

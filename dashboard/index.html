@@ -131,6 +131,8 @@ a.open{display:inline-block;white-space:nowrap;background:var(--accent);color:va
         <option value="high">Price: high to low</option>
         <option value="name">Name: A to Z</option>
       </select>
+      <label id="onlybox" hidden><input type="checkbox" id="only"> Only checked</label>
+      <button class="del" id="remove" type="button" hidden>Delete this search</button>
       <a class="pdf" id="view" target="_blank" rel="noopener" hidden>View PDF</a>
       <a class="pdf main" id="download" hidden>Download PDF</a>
     </div>
@@ -281,9 +283,12 @@ function trendCell(r) {
 
 function draw() {
   const q = $("q").value.toLowerCase(), shop = $("shop").value, sort = $("sort").value;
-  const list = rows.filter(r => (!shop || r.site === shop) && Object.values(r).join(" ").toLowerCase().includes(q));
+  const checking = kind === "business" || kind === "jobs";
+  $("onlybox").hidden = !checking;
+  const list = rows.filter(r => (!shop || r.site === shop) && (!checking || !$("only").checked || r.check === "Checked") && Object.values(r).join(" ").toLowerCase().includes(q));
   if (kind === "shop") list.sort((a, b) => sort === "name" ? (a.name || "").localeCompare(b.name || "")
     : (sort === "low" ? 1 : -1) * (a.price_inr - b.price_inr));
+  if (checking) list.sort((a, b) => (a.check === "Checked" ? 0 : 1) - (b.check === "Checked" ? 0 : 1));
   $("heads").replaceChildren(...TABS[kind].heads.map(h => el("th", h)));
   $("rows").replaceChildren(...list.map(r => {
     const tr = el("tr"), site = el("td", r.site, "shop");
@@ -303,11 +308,26 @@ function draw() {
   const stats = [[list.length, word[0]], [new Set(list.map(r => r.site)).size, word[1]]];
   if (kind === "shop") stats.push([list.length ? "₹" + Math.min(...list.map(r => +r.price_inr)).toLocaleString("en-IN") : "-", "lowest (approx.)"]);
   if (kind === "business" || kind === "jobs") stats.push([list.filter(r => r.check === "Checked").length, "passed checks"]);
+  if (kind !== "news") stats.push([list.filter(r => r.check === "Check by hand").length, "to check by hand"], [list.filter(r => r.new).length, "new"]);
   $("stats").replaceChildren(...stats.map(([value, label]) => { const d = el("div", "", "stat"); d.append(el("b", value), el("span", label)); return d; }));
 }
 
+// Each tab keeps its own words, message and progress.
+const tabs = Object.fromEntries(["shop", "news", "business", "jobs"].map(k => [k, { term: "", msg: "Searches take a few minutes. News is quick.", lines: [], running: false, found: false }]));
+
+function showSearch() {
+  const t = tabs[kind];
+  $("searchmsg").textContent = t.msg;
+  $("searchgo").disabled = t.running;
+  $("progress").hidden = !t.lines.length || (!t.running && t.found);
+  $("progress").textContent = t.lines.join("\n");
+}
+
 function showTab(next, file) {
+  tabs[kind].term = $("term").value;
   kind = next;
+  $("term").value = tabs[kind].term;
+  showSearch();
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.kind === kind));
   $("term").placeholder = TABS[kind].hint;
   $("linkedin").hidden = kind !== "jobs";
@@ -320,7 +340,7 @@ function showTab(next, file) {
   }));
   if (mine.length) return open_(file || mine[0].file);
   current = null; rows = []; changes = {}; shopHistory = {};
-  $("view").hidden = $("download").hidden = $("summary").hidden = true;
+  $("view").hidden = $("download").hidden = $("summary").hidden = $("remove").hidden = true;
   $("agents").replaceChildren();
   $("shop").replaceChildren(new Option("All websites", ""));
   drawChart(); draw();
@@ -330,7 +350,7 @@ async function open_(file) {
   current = file;
   const pdf = "/pdf?file=" + encodeURIComponent(file);
   $("view").href = pdf; $("download").href = pdf + "&download=1";
-  $("view").hidden = $("download").hidden = false;
+  $("view").hidden = $("download").hidden = $("remove").hidden = false;
   document.querySelectorAll(".file").forEach(b => b.setAttribute("aria-current", b.dataset.file === file));
   const get = async path => (await fetch(path + encodeURIComponent(file))).json();
   const [data, info, past, work] = await Promise.all(["rows", "insights", "history", "agents"].map(n => get(`/api/${n}?file=`)));
@@ -381,36 +401,42 @@ $("linkedin").children[1].onclick = e => {
 $("linkedin").firstElementChild.onclick = e => {
   e.currentTarget.href = "https://www.linkedin.com/jobs/search/?keywords=" + encodeURIComponent($("term").value);
 };
-let searching = false;
-async function progress() {
-  const s = await (await fetch("/api/search")).json();
+async function progress(k) {
+  const s = await (await fetch("/api/search?kind=" + k)).json(), t = tabs[k];
   $("keyform").hidden = s.has_key;
-  $("searchgo").disabled = s.running;
-  $("progress").hidden = !s.lines.length || (!s.running && s.found);
-  $("progress").textContent = s.lines.join("\n");
+  const was = t.running;
+  Object.assign(t, { lines: s.lines, running: s.running, found: s.found });
   if (s.running) {
-    searching = true;
-    $("searchmsg").textContent = "Searching for " + s.query + "...";
-    setTimeout(progress, 1500);
-  } else if (searching) {
-    searching = false;
-    $("searchmsg").textContent = s.found ? "Done: " + s.query : "Nothing saved. See the reason below.";
-    if (s.found) start(true);
+    t.msg = "Searching for " + s.query + "...";
+    setTimeout(progress, 1500, k);
+  } else if (was) {
+    t.msg = s.found ? "Done: " + s.query : "Nothing saved. See the reason below.";
+    if (s.found) {
+      files = await (await fetch("/api/files")).json();
+      if (kind === k) showTab(k);
+    }
   }
+  if (kind === k) showSearch();
 }
 $("search").addEventListener("submit", async e => {
   e.preventDefault();
-  try { await send("/api/search", { query: $("term").value, kind }); searching = true; progress(); }
-  catch (err) { $("searchmsg").textContent = err.message; }
+  const k = kind;
+  try { await send("/api/search", { query: $("term").value, kind: k }); tabs[k].running = true; progress(k); }
+  catch (err) { tabs[k].msg = err.message; showSearch(); }
 });
+$("remove").onclick = async () => {
+  if (!current || !confirm("Delete this saved search?")) return;
+  await send("/api/files/delete", { file: current });
+  start();
+};
 $("keyform").addEventListener("submit", async e => {
   e.preventDefault();
-  try { await send("/api/key", { key: $("key").value }); $("keyform").reset(); $("searchmsg").textContent = "Key saved on this computer."; progress(); }
+  try { await send("/api/key", { key: $("key").value }); $("keyform").reset(); tabs[kind].msg = "Key saved on this computer."; $("keyform").hidden = true; showSearch(); }
   catch (err) { $("searchmsg").textContent = err.message; }
 });
-progress();
+Object.keys(tabs).forEach(progress);
 $("chartall").onclick = () => { picked = null; drawChart(); };
-["q", "shop", "sort"].forEach(id => $(id).addEventListener("input", draw));
+["q", "shop", "sort", "only"].forEach(id => $(id).addEventListener("input", draw));
 start();
 reminders();
 // Pick up new results, for example from a reminder, without reloading the page.

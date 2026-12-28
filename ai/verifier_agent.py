@@ -7,9 +7,32 @@ from datetime import date, datetime
 from statistics import median
 from urllib.parse import urlparse
 
+from ai.job_boards import INDIA
+
 FREE_MAIL = ("gmail.com", "yahoo.com", "yahoo.co.in", "hotmail.com", "outlook.com", "rediffmail.com")
 FILLER = {"in", "near", "the", "of", "for", "and", "a", "job", "jobs", "school", "schools", "list",
           "best", "top", "shop", "shops", "company", "companies", "contact", "vacancy"}
+
+
+STATES = ("west bengal", "karnataka", "maharashtra", "tamil nadu", "telangana", "gujarat", "rajasthan",
+          "uttar pradesh", "kerala", "haryana", "punjab", "bihar", "odisha", "assam", "madhya pradesh",
+          "andhra pradesh", "jharkhand")
+HIRING_SITES = ("greenhouse.io", "lever.co", "myworkdayjobs.com", "smartrecruiters.com", "ashbyhq.com",
+                "zohorecruit.com", "zohorecruit.in", "freshteam.com", "keka.com", "darwinbox.in")
+COMMON = {"school", "public", "international", "company", "private", "limited", "services",
+          "technologies", "solutions", "india", "group"}
+
+
+def own_link(company: str, link: str) -> bool:
+    """Is the job on the company's own website or a known hiring system?"""
+    host = (urlparse(link).hostname or "").removeprefix("www.")
+    if any(host == s or host.endswith("." + s) for s in HIRING_SITES):
+        return True
+    name = re.findall(r"[a-z0-9]+", company.lower())
+    compact = re.sub(r"[^a-z0-9]", "", host.rpartition(".")[0])
+    initials = "".join(w[0] for w in name)
+    return (any(w in compact for w in name if len(w) > 2 and w not in COMMON)
+            or (len(initials) > 2 and initials in compact))
 
 
 def _business(row, words) -> list[str]:
@@ -32,6 +55,11 @@ def _job(row, words, today) -> list[str]:
     problems = []
     if not row.get("company"):
         problems.append("company not named")
+    elif not own_link(row["company"], row.get("link", "")):
+        problems.append("link is not on the company's own website")
+    place = str(row.get("address") or "").lower()
+    if place and not any(name in place for name in (*INDIA, *STATES)):
+        problems.append("check that it is in India")
     try:
         if (today - date.fromisoformat(row.get("posted", ""))).days > 60:
             problems.append("posted more than 60 days ago")
@@ -57,8 +85,11 @@ def verify(rows: list[dict], query: str, kind: str, today: date | None = None) -
             problems = [] if str(row.get("link", "")).startswith("https://") else ["no product link"]
             if typical and row.get("price_inr", typical) < typical * 0.4:
                 problems.append("price far below the others")
+            if str(row.get("page_note", "")).startswith("Product page shows"):
+                problems.append(row["page_note"])
         row["check"] = "Check by hand" if problems else "Checked"
-        row["note"] = "; ".join(dict.fromkeys(problems))
+        info = [row["page_note"]] if row.get("page_note") else []
+        row["note"] = "; ".join(dict.fromkeys(problems + info))
     good = [r for r in rows if r["check"] == "Checked"]
     notes = [f"{len(good)} of {len(rows)} passed the checks"]
     if good and kind == "shop":

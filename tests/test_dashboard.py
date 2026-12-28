@@ -27,3 +27,11 @@ def test_pdf_has_the_product_and_its_link():
     page = reader(BytesIO(pdf)).pages[0]
     assert "Assam <Gold> Tea" in page.extract_text() and "Rs 100" in page.extract_text()
     assert page["/Annots"][0].get_object()["/A"]["/URI"] == "https://x.test/p?a=1&b=2"
+
+
+def test_only_listed_searches_can_be_deleted(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "DATA_DIR", tmp_path)
+    (tmp_path / "job_teacher_20261227_100000.csv").write_text("name\nx\n")
+    (tmp_path / "secret.csv").write_text("a\n")
+    assert not app.delete_file("secret.csv") and (tmp_path / "secret.csv").exists()
+    assert app.delete_file("job_teacher_20261227_100000.csv") and not list(tmp_path.glob("job_*"))

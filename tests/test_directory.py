@@ -67,3 +67,28 @@ def test_feeds_survive_a_failed_web_search():
                            "categories": {"location": "Pune"}}]))
     rows, status = asyncio.run(agent.find("analyst", "jobs", None))
     assert rows[0]["company"] == "Acme" and "web search failed" in status
+
+
+def test_careers_list_is_followed_and_foreign_jobs_left_out():
+    abroad = JOB.replace('"addressLocality": "Kolkata"', '"addressCountry": "CH"')
+
+    async def fetch(url, key):
+        if url.endswith("/careers"):
+            return '<a href="/jobs/1">one</a><a href="/jobs/2">two</a>'
+        return JOB if url.endswith("/1") else abroad
+
+    agent = DirectoryAgent("", search=lambda p: "https://green.example/careers", feeds=lambda q: [])
+    rows, _ = asyncio.run(agent.find("teacher", "jobs", fetch))
+    assert [r["link"] for r in rows] == ["https://green.example/jobs/1"]
+
+
+def test_doubtful_job_link_is_flagged():
+    rows = [{"name": "Teacher", "company": "Microsoft", "address": "Pune", "posted": "2026-12-20",
+             "link": "https://files.other.example/job"}]
+    checked, _ = verify(rows, "teacher", "jobs", today=date(2026, 12, 28))
+    assert "own website" in checked[0]["note"]
+
+
+def test_page_title_home_is_not_a_name():
+    row = read_organisation("<title>Home | Green School</title>", "https://green.example/")
+    assert row["name"] == "Green School"

@@ -22,7 +22,7 @@ from ai import llm
 from ai.dashboard_agent import summarise
 from ai.directory import DirectoryAgent
 from ai.finder_agent import FinderAgent
-from ai.reviewer import Reviewer
+from ai.reviewer import Reviewer, confirm_prices
 from ai.selector_agent import SelectorAgent
 from ai.verifier_agent import verify
 from ai.worklog import news_work, shop_work
@@ -116,6 +116,7 @@ class Agent:
         for p in unique:
             p["site"] = SITES_CONFIG[site_key]["name"]
             p["price_inr"] = round(p["price_float"] * rate, 2)
+        await confirm_prices(unique, self.fetch, site_key)
         return sorted(unique, key=lambda p: p["price_inr"]), f"{how}; {review_note}"
 
 

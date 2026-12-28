@@ -1,6 +1,8 @@
+import asyncio
 from datetime import datetime
 
 from agent import mark_rows
+from ai.reviewer import confirm_prices
 from core import robots, runlog
 from core.paging import next_page
 
@@ -46,3 +48,15 @@ def test_run_report_counts_pages(monkeypatch):
     runlog.note("https://a.example/2", "not allowed")
     lines = runlog.report(5)
     assert "1 pages read, 0 failed, 1 skipped" in lines[0] and "a.example/2" in lines[1]
+
+
+def test_price_is_compared_with_the_product_page():
+    page = ('<meta property="og:title" content="Tea"><meta property="product:price:amount" content="150">'
+            '<meta property="product:price:currency" content="INR">')
+
+    async def fetch(url, key):
+        return page
+
+    rows = [{"link": "https://a.example/1", "price_float": 100.0}]
+    asyncio.run(confirm_prices(rows, fetch, "web"))
+    assert rows[0]["page_note"].startswith("Product page shows")

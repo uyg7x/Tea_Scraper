@@ -14,10 +14,16 @@ from bs4 import BeautifulSoup
 from ai import job_boards, llm
 from ai.finder_agent import _first, _walk, safe_link
 from ai.skills import load_skill
+from core.paging import next_page
 
 logger = logging.getLogger(__name__)
 
 MAX_PAGES = 10
+DETAIL_PAGES = 3  # contact and about pages read on one website
+JOB_PAGES = 5  # single job pages opened from one careers list
+JOB_WORDS = ("job", "career", "opening", "vacanc", "position")
+GENERIC_NAMES = ("home", "home page", "homepage", "welcome", "contact", "contact us", "about", "about us")
+INDIAN = ("", "in", "ind", "india")
 NEVER = ("linkedin.com", "google.com", "google.co.in", "youtube.com", "facebook.com", "instagram.com",
          "reddit.com", "twitter.com", "x.com", "wikipedia.org",
          "naukri.com", "unstop.com", "indeed.com", "indeed.co.in")
@@ -105,10 +111,11 @@ def read_organisation(html: str, url: str) -> dict:
     phones += PHONE.findall(text)
     if not address and (tag := soup.find("address")):
         address = _text(tag.get_text(" "))
-    if not name:
+    if name.lower() in GENERIC_NAMES or not name:
         meta = soup.find("meta", attrs={"property": "og:site_name"})
         title = soup.title.get_text() if soup.title else ""
-        name = _text(meta.get("content") if meta else "") or _text(re.split(r"\s[|\-–]\s", title)[0])
+        choices = [meta.get("content") if meta else "", *re.split(r"\s[|\-–]\s", title)]
+        name = next((t for c in choices if (t := _text(c)) and t.lower() not in GENERIC_NAMES), "")
     emails = [e for e in emails if EMAIL.fullmatch(e) and not e.lower().endswith((".png", ".jpg", ".webp"))]
     digits, numbers = set(), []
     for phone in phones:
@@ -121,15 +128,26 @@ def read_organisation(html: str, url: str) -> dict:
             "site": (urlparse(url).hostname or "").removeprefix("www.")}
 
 
-def contact_page(html: str, url: str) -> str:
-    """The same website's 'contact' page, if it links one."""
+def linked_pages(html: str, url: str, words: tuple, limit: int) -> list[str]:
+    """Pages of the same website whose link text or address has one of the words."""
     host = urlparse(url).hostname
+    found = []
     for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
-        target = urljoin(url, a["href"])
-        if "contact" in f"{a.get_text()} {a['href']}".lower() and urlparse(target).hostname == host \
-                and safe_link(target) and target.rstrip("/") != url.rstrip("/"):
-            return target
-    return ""
+        target = urljoin(url, a["href"]).split("#")[0]
+        label = f"{a.get_text()} {urlparse(target).path}".lower()
+        if (any(w in label for w in words) and urlparse(target).hostname == host and safe_link(target)
+                and target.rstrip("/") != url.rstrip("/") and target not in found):
+            found.append(target)
+    return found[:limit]
+
+
+def _country(node) -> str:
+    place = _first(node.get("jobLocation"))
+    address = place.get("address") if isinstance(place, dict) else None
+    country = _first(address.get("addressCountry")) if isinstance(address, dict) else ""
+    if isinstance(country, dict):
+        country = country.get("name")
+    return str(country or "").strip()
 
 
 def read_job(html: str, url: str, today: date | None = None) -> dict | None:
@@ -153,7 +171,7 @@ def read_job(html: str, url: str, today: date | None = None) -> dict | None:
         return {"name": _text(node.get("title"))[:200],
                 "company": _text(org.get("name") if isinstance(org, dict) else org),
                 "address": _address(node.get("jobLocation"))[:250],
-                "salary": salary, "posted": str(node.get("datePosted") or "")[:10],
+                "salary": salary, "posted": str(node.get("datePosted") or "")[:10], "country": _country(node),
                 "link": url, "site": (urlparse(url).hostname or "").removeprefix("www.")}
     return None
 
@@ -188,20 +206,37 @@ class DirectoryAgent:
             html = await self._open(url, fetch)
             if not html:
                 continue
-            if kind == "jobs":
-                row = read_job(html, url)
-                key = row and (row["name"].lower(), row["company"].lower(), row["address"].lower())
-            else:
-                row = read_organisation(html, url)
-                more = contact_page(html, url)
-                if more and not (row["phone"] and row["email"] and row["address"]):
-                    extra = read_organisation(await self._open(more, fetch), more)
-                    for field in ("phone", "email", "address"):
-                        row[field] = row[field] or extra[field]
-                key = row["site"]
-                if not row["name"]:
-                    row = None
-            if row and key not in seen:
-                seen.add(key)
-                rows.append(row)
-        return rows, f"{note}opened {len(links)} web pages, {len(rows)} results"
+            found = await (self._jobs if kind == "jobs" else self._organisation)(html, url, fetch)
+            for key, row in found:
+                if key not in seen:
+                    seen.add(key)
+                    rows.append(row)
+        return rows, f"{note}opened {len(links)} websites, {len(rows)} results"
+
+    async def _organisation(self, html, url, fetch) -> list:
+        row = read_organisation(html, url)
+        for page in linked_pages(html, url, ("contact", "about"), DETAIL_PAGES):
+            if row["name"] and row["phone"] and row["email"] and row["address"]:
+                break
+            extra = read_organisation(await self._open(page, fetch), page)
+            for field in ("name", "phone", "email", "address"):
+                row[field] = row[field] or extra[field]
+        row["name"] = row["name"] or row["site"]
+        return [(row["site"], row)]
+
+    async def _jobs(self, html, url, fetch) -> list:
+        """One job page, or a careers list: then open the jobs it links to."""
+        pages = [(url, html)]
+        if "JobPosting" not in html:
+            links = linked_pages(html, url, JOB_WORDS, JOB_PAGES)
+            following = next_page(html, url)
+            if following and len(links) < JOB_PAGES:
+                more = linked_pages(await self._open(following, fetch), following, JOB_WORDS, JOB_PAGES)
+                links = list(dict.fromkeys(links + more))[:JOB_PAGES]
+            pages = [(link, await self._open(link, fetch)) for link in links]
+        found = []
+        for link, page in pages:
+            row = read_job(page, link)
+            if row and row.pop("country").lower() in INDIAN:  # jobs stated to be abroad are left out
+                found.append(((row["name"].lower(), row["company"].lower(), row["address"].lower()), row))
+        return found
