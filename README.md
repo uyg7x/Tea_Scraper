@@ -1,6 +1,97 @@
-# PJY Org
+<p align="center"><img src="media/tea.svg" width="150" alt="A hot cup of tea"></p>
 
-An AI agent that searches online shops and sends you the products and prices.
+<p align="center"><em>"Make your tea. Let the agents fetch the data."</em></p>
+
+<h1 align="center">PJY Org</h1>
+
+<p align="center">Search once for product prices, news, schools, businesses and jobs.<br>See the results in a dashboard and save them as a PDF.</p>
+
+## Watch the demo
+
+<p align="center"><a href="media/pjy-org-demo.mp4"><img src="media/video-cover.jpg" width="720" alt="Watch the PJY Org demo video"></a></p>
+
+<p align="center">Click the picture to open the video (about 2 minutes). Cover art is an illustration; the screenshots below are from the app.</p>
+
+## How it helps you
+
+| You are | You can |
+|---|---|
+| A shopper | Compare prices from several shops in one table and watch how they change |
+| A news reader | Collect headlines from many outlets, with a link to each story |
+| A school supplier | Make a list of schools or businesses with their public contact details |
+| A job seeker or placement team | Collect openings and check each one from its link |
+| Anyone who shares reports | Download the whole search as a PDF with clickable links |
+
+## Screenshots
+
+**Price history and summary**
+
+![Price chart with product and shop counts](media/dashboard-price-chart.jpg)
+
+**Products, sorted by price, with a source link**
+
+![Product table](media/dashboard-products.jpg)
+
+**News**
+
+![News headlines table](media/dashboard-news.jpg)
+
+## PDF reports
+
+| Products | News |
+|---|---|
+| ![PDF list of products](media/pdf-products.jpg) | ![PDF list of headlines](media/pdf-news.jpg) |
+
+## How to use it
+
+### 1. Install (once)
+
+You need [Python](https://www.python.org/downloads/) 3.12 or 3.13, [Git](https://git-scm.com/downloads) and one AI API key (news works without a key). In Windows PowerShell:
+
+```powershell
+git clone https://github.com/uyg7x/Tea_Scraper.git
+cd Tea_Scraper
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m camoufox fetch
+```
+
+### 2. Open
+
+Double-click `start.bat`, or run `python -m dashboard.app`. The dashboard opens at `http://127.0.0.1:8765`. It runs only on your computer.
+
+### 3. Add your key
+
+The first time, paste your key in the box. It is saved in `.env` on your computer. Never share that file or show it in a video.
+
+### 4. Search
+
+Pick a tab, type and press **Search**. Most searches take a few minutes.
+
+| Tab | Try |
+|---|---|
+| Shopping | `Fastrack watch` |
+| News | `West Bengal` |
+| Schools & business | `CBSE schools in Kolkata` |
+| Jobs | `teacher jobs in Kolkata` |
+
+### 5. Check and save
+
+- Rows marked **Check by hand** need a look before you trust them.
+- Press **Open** to see the source page.
+- Press **View PDF** or **Download PDF**.
+- Set a reminder to repeat a search while the dashboard is open.
+
+**Shops searched:** Amazon India, Flipkart, Meesho, Snapdeal, Robu.in, Alibaba, eBay, Newegg, Walmart and Temu. Some may block or skip a search.
+
+## Use it properly
+
+- Follow each website's terms.
+- Do not use collected contacts for spam.
+- Check prices, dates and jobs at the source before you act. Never pay money for a job offer.
+
+## How a shop search works
 
 1. Opens each shop in a real browser.
 2. Reads products with saved CSS selectors.
@@ -8,29 +99,17 @@ An AI agent that searches online shops and sends you the products and prices.
 4. A review agent removes duplicates and unrelated items. It can only remove, never add or change.
 5. Sends the 5 cheapest per shop by Telegram or email, and saves all to `data/*.csv`.
 
-## Setup (Python 3.12 or 3.13)
-
-```bash
-pip install -r requirements.txt
-python -m camoufox fetch
-python agent.py           # asks what to search (and your AI API key if not saved)
-```
-
-For Telegram or email, copy `.env.example` to `.env` and fill it in. To skip the questions:
+## Terminal use
 
 ```bash
 python agent.py "assam tea" --sites amazon flipkart
 ```
 
-If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
+For Telegram or email, copy `.env.example` to `.env` and fill it in. If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
 
 ## AI keys
 
 One key is enough: Groq (`gsk_`), Google Gemini, OpenAI (`sk-`), Anthropic Claude (`sk-ant-`) or xAI Grok (`xai-`). The app sees which one it is from the start of the key. Each provider charges by its own prices, and web search can cost extra.
-
-## Use it without the terminal (Windows)
-
-After setup, double-click `start.bat`. Type what you want in the search box and press **Search**. The first time, paste your API key in the box that appears.
 
 ## The six agents
 
@@ -89,17 +168,9 @@ Pick the tab in the dashboard and search. Details are read from each organisatio
 
 Any search with the word **news** reads Google News instead of shops and needs no AI key: `news`, `sports news`, `international news`, `national news`, `cricket news`.
 
-## Dashboard
-
-```bash
-python -m dashboard.app
-```
-
-Opens `http://127.0.0.1:8765` with your searches, a filterable table and a link to each product. **View PDF** and **Download PDF** give the whole search as a PDF with clickable links. It runs only on your computer.
-
 ## Limits
 
-- Reads the first results page only.
+- Reads at most 3 result pages per shop, so it can miss items.
 - Shops can block automated visits. A blocked shop is reported as failed.
 - The AI can pick the wrong price (for example MRP), so check the link before buying. Delete `data/learned_selectors.json` to make it learn again.
 - Check each shop's terms before running it regularly.
