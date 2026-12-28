@@ -26,9 +26,13 @@ from ai.reviewer import Reviewer
 from ai.selector_agent import SelectorAgent
 from ai.verifier_agent import verify
 from ai.worklog import news_work, shop_work
+from core import runlog
 from core.news import fetch_news, is_news
+from core.paging import next_page
+from core.robots import NotAllowed
 from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, AI_API_KEY, SITES_CONFIG
 from core.validators import DataValidator
+from dashboard.history import key as row_key
 from utils.browser import fetch_page
 from utils.notify import send_report
 from utils.url_utils import is_challenge_html
@@ -36,9 +40,10 @@ from utils.url_utils import is_challenge_html
 TOP_PER_SITE = 5
 PREFIX = {"shop": "agent", "business": "biz", "jobs": "job"}
 FIELDS = ["site", "name", "price_text", "price_inr", "link", "image_url",
-          "company", "phone", "email", "address", "salary", "posted", "check", "note"]
+          "company", "phone", "email", "address", "salary", "posted", "check", "note", "new", "collected"]
 TOP_NEWS = 15
 AT_ONCE = 3  # shops loaded at the same time
+MAX_SHOP_PAGES = 3  # result pages read in each shop
 ENOUGH = 3  # fewer products than this and the finder searches the web
 
 
@@ -62,6 +67,30 @@ class Agent:
         found = self._valid(self.selectors.repair(site_key, html, url, query), query)
         return found, "new selectors from AI" if found else ""
 
+    async def more_pages(self, site_key, html, url, query, products):
+        """Follow "next" links with the selectors that worked on the first page."""
+        visited = {url}
+        known = {p.get("link") for p in products}
+        for _ in range(MAX_SHOP_PAGES - 1):
+            url = next_page(html, url)
+            if not url or url in visited:
+                break
+            visited.add(url)
+            try:
+                html = await self.fetch(url, site_key)
+                if not html:
+                    break
+                found = self._valid(self.selectors.use_learned(site_key, html, SITES_CONFIG[site_key]["url"]), query)
+            except Exception as e:  # keep what the earlier pages gave
+                print(f"Stopped at a next page: {type(e).__name__}")
+                break
+            fresh = [p for p in found if p.get("link") not in known]
+            if not fresh:
+                break
+            known.update(p.get("link") for p in fresh)
+            products = products + fresh
+        return products
+
     async def run_site(self, site_key, query):
         url = SITES_CONFIG[site_key]["base_search_url"].replace("{query}", quote_plus(query))
         try:
@@ -71,12 +100,15 @@ class Agent:
             self.reading = self.reading or asyncio.Lock()
             async with self.reading:  # in a thread, so other pages keep loading
                 products, how = await asyncio.to_thread(self.read_page, site_key, html, query)
+        except NotAllowed:
+            return [], "the site's robots.txt does not allow this search page"
         except Exception as e:
             return [], f"error: {type(e).__name__}: {e}"
         if not products:
             if is_challenge_html(html):
                 return [], "site showed a bot check; skipped"
             return [], "page loaded but no products could be read"
+        products = await self.more_pages(site_key, html, url, query, products)
         unique, review_note = await asyncio.to_thread(self.reviewer.review, products, query)
         if not unique:
             return [], "products found, but none matched your search"
@@ -164,10 +196,23 @@ def previous_rows(query, kind="shop"):
         return list(csv.DictReader(f))
 
 
+def mark_rows(rows, previous, now=None):
+    """Date each row, and mark the ones the last run of this search did not have."""
+    stamp = f"{now or datetime.now():%Y-%m-%d %H:%M}"
+    seen = {row_key(p) for p in previous}
+    for row in rows:
+        row["collected"] = stamp
+        row["new"] = "New" if previous and row_key(row) not in seen else ""
+    return rows
+
+
 def deliver(query, report, rows, key="", work=None, kind="shop"):
+    run_lines = runlog.report(len(rows))
+    report = "\n".join([report, "", *run_lines]) if run_lines else report
     print("\n" + report)
     if rows:
         previous = previous_rows(query, kind)  # read before the new file is written
+        mark_rows(rows, previous)
         path = save_csv(query, rows, kind)
         work = dict(work or {})
         if rows[0].get("price_inr"):  # price summary is for products, not news
@@ -180,6 +225,10 @@ def deliver(query, report, rows, key="", work=None, kind="shop"):
             work["dashboard"] = ["Listed the headlines (no price summary for news)"]
         else:
             work["dashboard"] = [f"Listed {len(rows)} results"]
+        if run_lines:
+            work["scraper"] = [*work.get("scraper", []), *run_lines]
+        if previous:
+            work["dashboard"].append(f"{sum(r['new'] == 'New' for r in rows)} new since the last search")
         path.with_suffix(".work.json").write_text(json.dumps(work), encoding="utf-8")
         print(f"\nSaved: {path}")
     sent, failed = send_report(f"PJY Org: {query}", report)

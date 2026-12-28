@@ -69,6 +69,13 @@ python autostart.py on    # python autostart.py off to undo
 
 Pick the tab in the dashboard and search. Details are read from each organisation's own public pages; empty means the page did not show it. Jobs also come from employers' public job feeds (Greenhouse, Lever); add companies in `ai/job_boards.py`. LinkedIn, Naukri and Unstop are not scraped; the Jobs tab has buttons that open them.
 
+## What every search does
+- Reads the site's robots.txt first and skips pages it does not allow.
+- Reads up to 3 result pages in each shop, by following the "next" link.
+- Writes a run report: pages read, failed and skipped.
+- Marks rows that the last run of the same search did not have as "New".
+- Puts the date collected on every row and in the PDF.
+
 ## News
 
 Any search with the word **news** reads Google News instead of shops and needs no AI key: `news`, `sports news`, `international news`, `national news`, `cricket news`.
