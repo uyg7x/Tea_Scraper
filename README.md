@@ -67,7 +67,7 @@ python autostart.py on    # python autostart.py off to undo
 
 ## Schools, businesses and jobs
 
-Pick the tab in the dashboard and search. Details are read from each organisation's own public pages; empty means the page did not show it. LinkedIn is not scraped (its terms forbid it); the Jobs tab has a button that opens your search there.
+Pick the tab in the dashboard and search. Details are read from each organisation's own public pages; empty means the page did not show it. Jobs also come from employers' public job feeds (Greenhouse, Lever); add companies in `ai/job_boards.py`. LinkedIn, Naukri and Unstop are not scraped; the Jobs tab has buttons that open them.
 
 ## News
 

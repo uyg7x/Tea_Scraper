@@ -207,7 +207,7 @@ def run_directory(query, kind, key):
     print("Searching the web...")
     rows, status = asyncio.run(DirectoryAgent(key).find(query, kind, fetch_page))
     rows, checks = verify(rows, query, kind)
-    work = {"finder": [status], "scraper": [f"Read details from {len(rows)} pages"],
+    work = {"finder": [status], "scraper": [f"Read details of {len(rows)} results"],
             "reviewer": ["Removed repeats and closed posts"], "verifier": checks}
     deliver(query, directory_report(query, rows, status), rows, key, work, kind)
 
