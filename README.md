@@ -4,7 +4,7 @@ An AI agent that searches online shops and sends you the products and prices.
 
 1. Opens each shop in a real browser.
 2. Reads products with saved CSS selectors.
-3. If they fail (new or changed layout), the AI (Groq or Gemini) finds new selectors. Names and prices are always read from the page, never written by the AI.
+3. If they fail (new or changed layout), the AI (Groq, Gemini, OpenAI, Claude or Grok) finds new selectors. Names and prices are always read from the page, never written by the AI.
 4. A review agent removes duplicates and unrelated items. It can only remove, never add or change.
 5. Sends the 5 cheapest per shop by Telegram or email, and saves all to `data/*.csv`.
 
@@ -13,7 +13,7 @@ An AI agent that searches online shops and sends you the products and prices.
 ```bash
 pip install -r requirements.txt
 python -m camoufox fetch
-python agent.py           # asks what to search (and your Groq or Gemini key if not saved)
+python agent.py           # asks what to search (and your AI API key if not saved)
 ```
 
 For Telegram or email, copy `.env.example` to `.env` and fill it in. To skip the questions:
@@ -23,6 +23,10 @@ python agent.py "assam tea" --sites amazon flipkart
 ```
 
 If a shop asks for cookies or a login, run `python tools/refresh_all.py amazon` once.
+
+## AI keys
+
+One key is enough: Groq (`gsk_`), Google Gemini, OpenAI (`sk-`), Anthropic Claude (`sk-ant-`) or xAI Grok (`xai-`). The app sees which one it is from the start of the key. Each provider charges by its own prices, and web search can cost extra.
 
 ## Use it without the terminal (Windows)
 

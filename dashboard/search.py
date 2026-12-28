@@ -9,6 +9,8 @@ from pathlib import Path
 
 from dotenv import set_key
 
+from ai import llm
+from core.config import KEY_NAMES
 from core.news import is_news
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,19 +23,20 @@ states = {kind: {"running": False, "query": "", "lines": deque(maxlen=200), "fou
 
 
 def has_key() -> bool:
-    return bool(os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY"))
+    return any(os.getenv(name) for name in KEY_NAMES)
 
 
 def save_key(key: str) -> None:
-    """Keep the key in .env on this computer. Groq keys start with gsk_."""
+    """Keep the key in .env on this computer."""
     key = key.strip()
-    if not re.fullmatch(r"[\w.\-]{20,200}", key):
+    if not re.fullmatch(r"[\w.\-]{20,300}", key):
         raise ValueError("That does not look like an API key.")
-    groq = key.startswith("gsk_")
+    mine = llm.ENV_NAMES[llm.provider(key)]
     ENV_FILE.touch(mode=0o600, exist_ok=True)
-    # Groq wins when both are set, so a new Gemini key has to clear the old one.
-    for name, value in (("GROQ_API_KEY", key if groq else ""), ("GEMINI_API_KEY", "" if groq else key)):
-        if value or name == "GROQ_API_KEY":
+    # Clear the other keys, so the new one is the one used.
+    for name in KEY_NAMES:
+        if name == mine or os.getenv(name):
+            value = key if name == mine else ""
             set_key(str(ENV_FILE), name, value)
             os.environ[name] = value
 
@@ -54,7 +57,7 @@ def start(query: str, kind: str = "shop", command: list[str] | None = None) -> N
         query = f"{query} news"
     news = kind in ("shop", "news") and is_news(query)
     if not news and not has_key():
-        raise ValueError("Add your Groq or Gemini API key first.")
+        raise ValueError("Add your AI API key first.")
     state = states[kind]
     with LOCK:
         if state["running"]:

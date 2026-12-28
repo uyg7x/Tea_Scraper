@@ -8,10 +8,14 @@ DATA_DIR.mkdir(exist_ok=True)
 # Fixed rates, used only for sorting and the "about Rs" figure.
 CURRENCY_TO_INR = {"INR": 1.0, "USD": 88.0}
 
-# Either key works. Groq is used if both are set.
-AI_API_KEY = (os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+# One key is enough. If several are set, the first in this list is used.
+KEY_NAMES = ("GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
+AI_API_KEY = next((v.strip() for name in KEY_NAMES if (v := os.getenv(name, "")).strip()), "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")
+XAI_MODEL = os.getenv("XAI_MODEL", "grok-4.7")
 
 
 def _site(name, url, search, currency="INR"):

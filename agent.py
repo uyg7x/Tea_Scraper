@@ -14,7 +14,7 @@ from datetime import datetime
 from urllib.parse import quote_plus
 
 import requests
-from dotenv import load_dotenv, set_key
+from dotenv import load_dotenv
 
 load_dotenv()  # must run before core.config reads the environment
 
@@ -30,9 +30,10 @@ from core import runlog
 from core.news import fetch_news, is_news
 from core.paging import next_page
 from core.robots import NotAllowed
-from core.config import BASE_DIR, CURRENCY_TO_INR, DATA_DIR, AI_API_KEY, SITES_CONFIG
+from core.config import CURRENCY_TO_INR, DATA_DIR, AI_API_KEY, SITES_CONFIG
 from core.validators import DataValidator
 from dashboard.history import key as row_key
+from dashboard.search import save_key
 from utils.browser import fetch_page
 from utils.notify import send_report
 from utils.url_utils import is_challenge_html
@@ -267,7 +268,7 @@ def key_works(key):
     try:
         llm.generate("Reply with OK", key)
     except requests.HTTPError as e:
-        rejected = (401, 403) if llm.is_groq(key) else (400, 401, 403)
+        rejected = (401, 403) if llm.provider(key) in ("groq", "openai", "anthropic") else (400, 401, 403)
         if e.response.status_code in rejected:
             return False
         print(f"The AI service returned {e.response.status_code}; continuing.")
@@ -283,12 +284,10 @@ def get_api_key():
     if key:
         print("The saved API key was rejected.")
     for _ in range(3):
-        key = getpass.getpass("Paste your Groq or Gemini API key (hidden): ").strip()
+        key = getpass.getpass("Paste your AI API key (hidden): ").strip()
         if key and key_works(key):
             if input("Save it in .env for next time? [y/N]: ").strip().lower() == "y":
-                path = BASE_DIR / ".env"
-                path.touch(mode=0o600, exist_ok=True)
-                set_key(str(path), "GROQ_API_KEY" if llm.is_groq(key) else "GEMINI_API_KEY", key)
+                save_key(key)
             return key
         print("That key did not work.")
     sys.exit("No working API key. Stopping.")
@@ -321,7 +320,7 @@ def main():
 
     key = get_api_key() if interactive else AI_API_KEY
     if not key:
-        sys.exit("Set GROQ_API_KEY or GEMINI_API_KEY in .env.")
+        sys.exit("Add an API key to .env (see .env.example).")
     if args.kind != "shop":
         run_directory(query, args.kind, key)
     sites = args.sites or list(SITES_CONFIG)
