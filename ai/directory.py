@@ -11,7 +11,7 @@ from urllib.parse import unquote, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
-from ai import llm
+from ai import job_boards, llm
 from ai.finder_agent import _first, _walk, safe_link
 from ai.skills import load_skill
 
@@ -19,7 +19,8 @@ logger = logging.getLogger(__name__)
 
 MAX_PAGES = 10
 NEVER = ("linkedin.com", "google.com", "google.co.in", "youtube.com", "facebook.com", "instagram.com",
-         "reddit.com", "twitter.com", "x.com", "wikipedia.org")
+         "reddit.com", "twitter.com", "x.com", "wikipedia.org",
+         "naukri.com", "unstop.com", "indeed.com", "indeed.co.in")
 ORG_TYPES = ("Organization", "LocalBusiness", "School", "College", "University", "Store", "Restaurant",
              "Hospital", "Corporation", "Preschool", "HighSchool", "ElementarySchool", "MiddleSchool")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -158,7 +159,8 @@ def read_job(html: str, url: str, today: date | None = None) -> dict | None:
 
 
 class DirectoryAgent:
-    def __init__(self, api_key: str, search=None):
+    def __init__(self, api_key: str, search=None, feeds=None):
+        self.feeds = feeds or job_boards.search
         self.search = search or (lambda prompt: llm.web_search(prompt, api_key))
 
     async def _open(self, url, fetch) -> str:
@@ -170,12 +172,17 @@ class DirectoryAgent:
 
     async def find(self, query: str, kind: str, fetch) -> tuple[list[dict], str]:
         prompt = load_skill("finder") + "\n\n" + PROMPTS[kind].format(query=query, count=MAX_PAGES)
+        rows, seen, note, links = [], set(), "", []
+        if kind == "jobs":
+            print("Reading company job feeds...")
+            rows = self.feeds(query)
+            seen = {(r["name"].lower(), r["company"].lower(), r["address"].lower()) for r in rows}
+            note = f"{len(rows)} from company job feeds; "
         try:
             links = pick_links(self.search(prompt))
         except Exception as e:
             logger.warning(f"Web search failed: {e}")
-            return [], f"web search failed ({type(e).__name__})"
-        rows, seen = [], set()
+            note += f"web search failed ({type(e).__name__}); "
         for url in links:
             print(f"Reading {urlparse(url).netloc}...")
             html = await self._open(url, fetch)
@@ -197,4 +204,4 @@ class DirectoryAgent:
             if row and key not in seen:
                 seen.add(key)
                 rows.append(row)
-        return rows, f"opened {len(links)} web pages, read {len(rows)}"
+        return rows, f"{note}opened {len(links)} web pages, {len(rows)} results"
