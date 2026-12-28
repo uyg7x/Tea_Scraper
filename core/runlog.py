@@ -13,8 +13,8 @@ def report(records: int) -> list[str]:
     if not pages:
         return []
     count = {o: sum(1 for _, x in pages if x == o) for o in ("read", "failed", "not allowed")}
-    lines = [f"Run report: {count['read']} pages read, {count['failed']} failed, "
-             f"{count['not allowed']} skipped by robots.txt, {records} records"]
+    lines = [(f"Run report: {count['read']} pages read, {count['failed']} failed, "
+              f"{count['not allowed']} skipped by robots.txt, {records} records")]
     bad = [(u, o) for u, o in pages if o != "read"]
     lines.extend(f"  {o}: {urlparse(u).netloc}{urlparse(u).path[:60]}" for u, o in bad[:10])
     return lines
